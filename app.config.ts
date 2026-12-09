@@ -32,7 +32,7 @@ const config: ExpoConfig = {
   web: {
     favicon: './assets/favicon.png',
   },
-  plugins: ['expo-router', 'expo-secure-store', 'expo-image', 'expo-web-browser'],
+  plugins: ['expo-router', 'expo-secure-store', 'expo-image', 'expo-web-browser', 'expo-font'],
   experiments: {
     typedRoutes: false,
   },
