@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
 import { StaleNotice } from '@/components/StaleNotice';
+import { missingConfig } from '@/lib/config';
 import { colors } from '@/lib/colors';
 import { formatINRCompact } from '@/lib/format';
 import { useClosingSoon, useDistricts, useStats } from '@/hooks/queries';
@@ -24,6 +25,14 @@ export default function HomeScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={
           <>
+            {__DEV__ && missingConfig.length > 0 && (
+              <View style={styles.configWarn}>
+                <Text style={styles.configWarnTitle}>Dev setup incomplete</Text>
+                <Text style={styles.configWarnText}>
+                  Missing {missingConfig.join(', ')}. Add them to .env.local, then run npx expo start -c.
+                </Text>
+              </View>
+            )}
             <View style={styles.hero}>
               <Text style={styles.heroTitle}>SKANDX</Text>
               <Text style={styles.heroSub}>Bank auction properties · Tamil Nadu</Text>
@@ -107,6 +116,9 @@ function SectionHeader({ title }: { title: string }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  configWarn: { backgroundColor: '#FEE2E2', padding: 12, margin: 12, borderRadius: 8 },
+  configWarnTitle: { fontSize: 13, fontWeight: '700', color: '#991B1B' },
+  configWarnText: { fontSize: 12, color: '#991B1B', marginTop: 4 },
   hero: { backgroundColor: colors.primaryLight, padding: 24, paddingBottom: 20 },
   heroTitle: { fontSize: 28, fontWeight: '800', color: colors.primary, letterSpacing: -0.5 },
   heroSub: { fontSize: 13, color: colors.primary, opacity: 0.8, marginTop: 4 },
