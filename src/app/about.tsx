@@ -1,0 +1,103 @@
+import { ScrollView, View, Text, StyleSheet, Linking, Pressable, Platform } from 'react-native';
+import { Stack } from 'expo-router';
+import Constants from 'expo-constants';
+import { colors } from '@/lib/colors';
+
+const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+
+function Row({ label, value, url }: { label: string; value: string; url?: string }) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      {url ? (
+        <Pressable onPress={() => Linking.openURL(url)}>
+          <Text style={[styles.rowValue, styles.link]}>{value}</Text>
+        </Pressable>
+      ) : (
+        <Text style={styles.rowValue}>{value}</Text>
+      )}
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.card}>{children}</View>
+    </View>
+  );
+}
+
+export default function AboutScreen() {
+  return (
+    <>
+      <Stack.Screen options={{ title: 'About SKANDX' }} />
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        {/* Logo / hero */}
+        <View style={styles.hero}>
+          <Text style={styles.logoText}>SKANDX</Text>
+          <Text style={styles.tagline}>India's bank auction property marketplace</Text>
+          <Text style={styles.version}>Version {APP_VERSION}</Text>
+        </View>
+
+        <Section title="What is SKANDX?">
+          <Text style={styles.body}>
+            SKANDX helps buyers discover, evaluate, and bid on bank-auctioned properties across
+            India — from residential flats and independent houses to commercial spaces, plots, and
+            industrial assets.{'\n\n'}
+            All listings are sourced directly from bank SARFAESI notices and DRT auctions, then
+            verified and structured so you can compare properties side-by-side and reach out to an
+            advisor in seconds.
+          </Text>
+        </Section>
+
+        <Section title="App info">
+          <Row label="Version" value={APP_VERSION} />
+          <Row label="Platform" value={Platform.OS === 'ios' ? 'iOS' : 'Android'} />
+          <Row label="Website" value="skandx.in" url="https://skandx.in" />
+        </Section>
+
+        <Section title="Contact & support">
+          <Row label="Email" value="hello@skandx.in" url="mailto:hello@skandx.in" />
+          <Row label="Website" value="skandx.in/contact" url="https://skandx.in/contact" />
+        </Section>
+
+        <Section title="Legal">
+          <Row label="Privacy Policy" value="View →" url="https://skandx.in/privacy" />
+          <Row label="Terms of Service" value="View →" url="https://skandx.in/terms" />
+          <Text style={[styles.body, { marginTop: 12 }]}>
+            Property listings are sourced from public bank notices. SKANDX does not guarantee
+            auction outcomes. Buyers are advised to conduct independent due diligence before
+            bidding.
+          </Text>
+        </Section>
+
+        <Text style={styles.copyright}>© {new Date().getFullYear()} SKANDX. All rights reserved.</Text>
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F9FAFB' },
+  content: { paddingBottom: 40 },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: 36,
+    paddingHorizontal: 24,
+    backgroundColor: colors.primary,
+  },
+  logoText: { fontSize: 32, fontWeight: '800', color: '#fff', letterSpacing: 1 },
+  tagline: { fontSize: 14, color: 'rgba(255,255,255,0.85)', marginTop: 6, textAlign: 'center' },
+  version: { fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 8 },
+  section: { marginTop: 24, paddingHorizontal: 16 },
+  sectionTitle: { fontSize: 12, fontWeight: '600', color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, gap: 2 },
+  body: { fontSize: 14, color: '#374151', lineHeight: 22 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E5E7EB' },
+  rowLabel: { fontSize: 14, color: '#374151' },
+  rowValue: { fontSize: 14, color: '#6B7280' },
+  link: { color: colors.primary },
+  copyright: { textAlign: 'center', fontSize: 12, color: '#9CA3AF', marginTop: 32, marginBottom: 8 },
+});
