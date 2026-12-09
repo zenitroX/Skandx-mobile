@@ -22,14 +22,14 @@ const ROWS: { label: string; get: (l: any) => string }[] = [
 
 export default function CompareScreen() {
   const { ids, remove, clear } = useCompare();
-  const { data: listings, isLoading } = useAuctionsByIds(ids);
+  const { data: listings } = useAuctionsByIds(ids);
 
   if (ids.length === 0) {
     return (
       <SafeAreaView style={styles.safe} edges={['bottom']}>
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No properties selected</Text>
-          <Text style={styles.emptyText}>Tap "Add to compare" on a property to start comparing.</Text>
+          <Text style={styles.emptyText}>Tap &quot;Add to compare&quot; on a property to start comparing.</Text>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Text style={styles.backBtnText}>Browse listings</Text>
           </TouchableOpacity>

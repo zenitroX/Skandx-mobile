@@ -73,7 +73,7 @@ export default function SignInScreen() {
         </TouchableOpacity>
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
+          <Text style={styles.footerText}>Don&apos;t have an account? </Text>
           <TouchableOpacity onPress={() => router.replace('/auth/sign-up')}>
             <Text style={styles.footerLink}>Create one</Text>
           </TouchableOpacity>

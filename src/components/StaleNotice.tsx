@@ -1,6 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/lib/colors';
 import type { DataSource } from '@/lib/types';
 
 /** Shown when the backend returned data from a fallback source. */

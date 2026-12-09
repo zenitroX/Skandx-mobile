@@ -1,8 +1,6 @@
 // Home screen: stats tiles, district shortcuts, closing-soon listings.
-import { FlatList } from 'react-native';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';

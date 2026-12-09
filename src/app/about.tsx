@@ -37,7 +37,7 @@ export default function AboutScreen() {
         {/* Logo / hero */}
         <View style={styles.hero}>
           <Text style={styles.logoText}>SKANDX</Text>
-          <Text style={styles.tagline}>India's bank auction property marketplace</Text>
+          <Text style={styles.tagline}>India&apos;s bank auction property marketplace</Text>
           <Text style={styles.version}>Version {APP_VERSION}</Text>
         </View>
 

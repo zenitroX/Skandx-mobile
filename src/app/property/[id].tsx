@@ -1,9 +1,9 @@
 // Property detail screen.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share,
+  ActivityIndicator, Linking, Pressable, ScrollView, Share,
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,13 +12,10 @@ import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { StaleNotice } from '@/components/StaleNotice';
 import { TypeBadge } from '@/components/TypeBadge';
 import { colors } from '@/lib/colors';
-import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
-import { useAuction } from '@/hooks/queries';
+import { countdownLabel, formatDate, formatINR, titleCase } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
-import { useCompare } from '@/providers/CompareProvider';
-import { MAX_COMPARE } from '@/providers/CompareProvider';
-import { recordView, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
-import { supabase } from '@/lib/supabase';
+import { MAX_COMPARE, useCompare } from '@/providers/CompareProvider';
+import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
 import { config } from '@/lib/config';
 
 export default function PropertyDetailScreen() {
@@ -35,11 +32,13 @@ export default function PropertyDetailScreen() {
   const isCompared = !!listing && inCompare(listing.id);
 
   // Record view
+  const userId = user?.id;
+  const listingId = listing?.id;
   useEffect(() => {
-    if (user && listing) {
-      recordView(user.id, listing.id);
+    if (userId && listingId) {
+      recordView(userId, listingId);
     }
-  }, [user?.id, listing?.id]);
+  }, [userId, listingId]);
 
   if (isLoading) {
     return (

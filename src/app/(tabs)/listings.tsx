@@ -1,9 +1,8 @@
 // Listings screen with search bar, filter sheet and infinite scroll.
-import { FlatList } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,9 +18,13 @@ export default function ListingsScreen() {
   const [district, setDistrict] = useState<string[]>(params.district ? [params.district] : []);
   const [filterVisible, setFilterVisible] = useState(false);
 
-  useEffect(() => {
+  // Adjust state during render when the route param changes (React-recommended
+  // alternative to syncing it in an effect).
+  const [routeDistrict, setRouteDistrict] = useState(params.district);
+  if (params.district !== routeDistrict) {
+    setRouteDistrict(params.district);
     if (params.district) setDistrict([params.district]);
-  }, [params.district]);
+  }
 
   const filters: AuctionFilters = useMemo(() => ({ q: q.trim() || undefined, district: district.length ? district : undefined }), [q, district]);
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error } = useAuctionList(filters);
@@ -101,14 +104,32 @@ function FilterModal({ visible, onClose, districts, selectedDistricts, onApply }
   districts: string[]; selectedDistricts: string[];
   onApply(districts: string[]): void;
 }) {
-  const [sel, setSel] = useState<string[]>(selectedDistricts);
-  useEffect(() => { if (visible) setSel(selectedDistricts); }, [visible]);
+  // The body mounts only while the modal is open, so its selection state starts
+  // from the current filter every time it opens (no setState-in-effect sync).
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      {visible && (
+        <FilterBody
+          onClose={onClose}
+          districts={districts}
+          selectedDistricts={selectedDistricts}
+          onApply={onApply}
+        />
+      )}
+    </Modal>
+  );
+}
 
+function FilterBody({ onClose, districts, selectedDistricts, onApply }: {
+  onClose(): void;
+  districts: string[]; selectedDistricts: string[];
+  onApply(districts: string[]): void;
+}) {
+  const [sel, setSel] = useState<string[]>(selectedDistricts);
   const toggle = (d: string) => setSel((prev) => prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.modal} edges={['top', 'bottom']}>
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={onClose}><Text style={styles.modalCancel}>Cancel</Text></TouchableOpacity>
           <Text style={styles.modalTitle}>Filters</Text>
@@ -129,7 +150,6 @@ function FilterModal({ visible, onClose, districts, selectedDistricts, onApply }
           </TouchableOpacity>
         </View>
       </SafeAreaView>
-    </Modal>
   );
 }
 

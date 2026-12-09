@@ -1,4 +1,4 @@
-import { countdownLabel, daysUntil, formatDate, formatINR, formatINRCompact, formatIndianNumber, titleCase, toNumber } from './format';
+import { countdownLabel, formatDate, formatINR, formatINRCompact, formatIndianNumber, titleCase, toNumber } from './format';
 
 describe('toNumber', () => {
   it('parses numbers as-is', () => { expect(toNumber(1234567)).toBe(1234567); });

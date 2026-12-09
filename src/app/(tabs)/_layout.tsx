@@ -2,17 +2,6 @@ import { Tabs } from 'expo-router/tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/lib/colors';
 
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
-
-function icon(tab: string): { active: IconName; inactive: IconName } {
-  const map: Record<string, { active: IconName; inactive: IconName }> = {
-    index: { active: 'home', inactive: 'home-outline' },
-    listings: { active: 'search', inactive: 'search-outline' },
-    profile: { active: 'person', inactive: 'person-outline' },
-  };
-  return map[tab] ?? { active: 'ellipse', inactive: 'ellipse-outline' };
-}
-
 export default function TabLayout() {
   return (
     <Tabs

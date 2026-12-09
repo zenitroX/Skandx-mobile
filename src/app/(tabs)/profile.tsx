@@ -1,5 +1,4 @@
 // Profile screen: account details, watchlist, recently viewed, my requests.
-import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
