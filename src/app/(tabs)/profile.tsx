@@ -104,6 +104,10 @@ export default function ProfileScreen() {
         {tab === 'recent' && <RecentTab />}
         {tab === 'requests' && <RequestsTab />}
 
+        <TouchableOpacity style={styles.aboutBtn} onPress={() => router.push('/about')}>
+          <Text style={styles.aboutText}>About SKANDX</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.signOutBtn} onPress={() => signOut()}>
           <Text style={styles.signOutText}>Sign out</Text>
         </TouchableOpacity>
@@ -225,6 +229,8 @@ const styles = StyleSheet.create({
   leadDate: { fontSize: 11, color: colors.textDisabled },
   statusBadge: { borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
   statusText: { color: '#fff', fontSize: 11, fontWeight: '600' },
-  signOutBtn: { margin: 24, alignItems: 'center' },
+  aboutBtn: { marginTop: 24, marginHorizontal: 24, alignItems: 'center' },
+  aboutText: { color: colors.textSecondary, fontSize: 14 },
+  signOutBtn: { marginTop: 12, marginBottom: 24, marginHorizontal: 24, alignItems: 'center' },
   signOutText: { color: colors.error, fontSize: 14 },
 });
