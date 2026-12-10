@@ -1,14 +1,16 @@
 // Advisor request form with agreement step for paid assistance types.
 // 5% agreement text is marked "proposed" – needs legal sign-off before launch.
 import { router, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet,
+  ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet,
   Switch, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/lib/colors';
+import { DUPLICATE_REQUEST_MESSAGE } from '@/lib/enquiry';
 import { parsePhone } from '@/lib/phone';
 import type { InquiryType } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
@@ -42,6 +44,8 @@ export default function AdvisorScreen() {
   const { data: propData, isLoading: propLoading } = useAuction(id);
   const { profile } = useAuth();
   const createLead = useCreateLead();
+  // Keeps the form above the keyboard; the offset accounts for the stack header.
+  const headerHeight = useHeaderHeight();
 
   const [inquiryType, setInquiryType] = useState<InquiryType>('GENERAL_GUIDANCE');
   const [phone, setPhone] = useState(profile.phone ?? '');
@@ -78,7 +82,7 @@ export default function AdvisorScreen() {
       setSubmitted(true);
     } catch (e: any) {
       if (e?.status === 409) {
-        setError('You already have an open request for this property.');
+        setError(DUPLICATE_REQUEST_MESSAGE);
       } else if (e?.status === 429) {
         setError('Too many requests. Please wait a moment and try again.');
       } else {
@@ -105,7 +109,7 @@ export default function AdvisorScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
         <ScrollView contentContainerStyle={styles.inner}>
           {listing && (
             <View style={styles.propCard}>

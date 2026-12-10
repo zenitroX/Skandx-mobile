@@ -103,6 +103,30 @@ describe('api client', () => {
     }
   });
 
+  it('createLead POSTs JSON to /api/v1/leads with the bearer token', async () => {
+    mockFetch(201, { status: 'success', leadId: 'l1', leadCode: 'SK-000123', leadStatus: 'REQUEST_RECEIVED' });
+    const body = {
+      propertyId: 'p-42',
+      phone: '+919876543210',
+      preferredContact: 'PHONE',
+      inquiryType: 'GENERAL_GUIDANCE' as const,
+    };
+    await expect(api.createLead(body, 'tok')).resolves.toMatchObject({ leadCode: 'SK-000123' });
+    const [url, init] = (globalThis.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe('https://api.test/api/v1/leads');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer tok', 'Content-Type': 'application/json' });
+    expect(JSON.parse(init.body)).toEqual(body);
+  });
+
+  it('createLead surfaces 409 and 429 as ApiError', async () => {
+    const body = { propertyId: 'p-42', phone: '+919876543210', preferredContact: 'PHONE', inquiryType: 'GENERAL_GUIDANCE' as const };
+    mockFetch(409, { error: 'Duplicate lead', message: 'An active request already exists for this property.' });
+    await expect(api.createLead(body, 'tok')).rejects.toMatchObject({ status: 409 });
+    mockFetch(429, { error: 'Rate limit exceeded. Please wait 60 seconds.' }, { 'Retry-After': '60' });
+    await expect(api.createLead(body, 'tok')).rejects.toMatchObject({ status: 429, retryAfterSeconds: 60 });
+  });
+
   it('unwraps a {data: []} envelope for districts', async () => {
     mockFetch(200, { data: [{ district: 'Chennai', count: 3 }] });
     await expect(api.districts()).resolves.toEqual([{ district: 'Chennai', count: 3 }]);

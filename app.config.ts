@@ -32,7 +32,21 @@ const config: ExpoConfig = {
   web: {
     favicon: './assets/favicon.png',
   },
-  plugins: ['expo-router', 'expo-secure-store', 'expo-image', 'expo-web-browser', 'expo-font'],
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    'expo-image',
+    'expo-web-browser',
+    'expo-font',
+    [
+      'expo-location',
+      {
+        // Foreground only: used once to fill in the preferred location on the profile.
+        locationWhenInUsePermission:
+          'SKANDX uses your location to fill in your preferred city. Only the city name is saved.',
+      },
+    ],
+  ],
   experiments: {
     typedRoutes: false,
   },

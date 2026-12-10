@@ -1,13 +1,15 @@
 // Property detail screen.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Linking, Pressable, ScrollView, Share,
+  ActivityIndicator, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share,
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EnquiryForm } from '@/components/EnquiryForm';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { StaleNotice } from '@/components/StaleNotice';
 import { TypeBadge } from '@/components/TypeBadge';
@@ -26,6 +28,8 @@ export default function PropertyDetailScreen() {
   const { data: watchlistIds } = useWatchlistIds();
   const toggleSaved = useToggleSaved();
   const [imgIndex, setImgIndex] = useState(0);
+  // Keeps the enquiry form above the keyboard; the offset accounts for the stack header.
+  const headerHeight = useHeaderHeight();
 
   const listing = data?.listing;
   const isSaved = !!listing && (watchlistIds ?? []).includes(listing.id);
@@ -93,7 +97,8 @@ export default function PropertyDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={headerHeight}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         <StaleNotice source={data?.source} />
 
         {/* Gallery */}
@@ -199,6 +204,8 @@ export default function PropertyDetailScreen() {
             </>
           )}
 
+          <EnquiryForm property={{ id: listing.id, title: listing.title }} />
+
           {/* Action buttons */}
           <View style={styles.actions}>
             {listing.noticePdfUrl && (
@@ -225,6 +232,7 @@ export default function PropertyDetailScreen() {
           </View>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Compare bar */}
       {compareIds.length > 0 && (
@@ -267,6 +275,7 @@ function ActionBtn({ label, onPress, secondary }: { label: string; onPress(): vo
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingText: { marginTop: 12, color: colors.textSecondary },
   errorText: { fontSize: 16, color: colors.error, textAlign: 'center' },
