@@ -52,7 +52,9 @@ export default function HomeScreen() {
             {/* Top bar */}
             <View style={styles.topBar}>
               <View>
-                <Text style={styles.brand}>SKANDX</Text>
+                <Text style={styles.brand}>
+                  SKAND<Text style={styles.brandAccent}>X</Text>
+                </Text>
                 <Text style={styles.subtitle}>
                   Bank auction properties{assetsListed != null ? ` · ${assetsListed} listed` : ''}
                 </Text>
@@ -157,6 +159,7 @@ const styles = StyleSheet.create({
 
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12 },
   brand: { fontFamily: fonts.serif, fontSize: 28, color: colors.primary, letterSpacing: -0.5 },
+  brandAccent: { color: colors.accent },
   subtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   avatar: {
     width: 40,

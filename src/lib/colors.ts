@@ -6,6 +6,7 @@ export const colors = {
   // Brand
   primary: '#165A8C',        // brand navy: primary actions, links, focus
   primaryLight: '#EBF4FB',   // navy-soft: selected states, info tint
+  accent: '#F0C811',          // brand amber: wordmark accent and attention CTAs
 
   // Surfaces (page canvas -> card -> sunken panel)
   background: '#F7F8FA',     // page canvas
