@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', marginHorizontal: 12, marginVertical: 10, gap: 8 },
   searchInput: { flex: 1, backgroundColor: colors.surface, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, fontSize: 14, color: colors.textPrimary },
   filterBtn: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, justifyContent: 'center' },
-  filterBtnText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  filterBtnText: { color: colors.onPrimary, fontSize: 13, fontWeight: '600' },
   count: { fontSize: 12, color: colors.textSecondary, marginHorizontal: 16, marginBottom: 4 },
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 60 },
   error: { color: colors.error, margin: 16, textAlign: 'center' },
@@ -174,5 +174,5 @@ const styles = StyleSheet.create({
   filterRowTextSel: { color: colors.primary, fontWeight: '600' },
   modalFooter: { padding: 16, borderTopWidth: 1, borderColor: colors.border },
   applyBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  applyBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  applyBtnText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
 });

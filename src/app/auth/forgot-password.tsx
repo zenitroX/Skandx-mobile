@@ -46,9 +46,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   inner: { padding: 24 },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 20 },
-  error: { backgroundColor: '#FEE2E2', color: '#991B1B', padding: 12, borderRadius: 8, marginBottom: 16, fontSize: 13 },
-  input: { backgroundColor: colors.surface, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 14, fontSize: 15, color: colors.textPrimary, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
+  error: { backgroundColor: colors.errorSoft, color: colors.error, padding: 12, borderRadius: 8, marginBottom: 16, fontSize: 13 },
+  input: { backgroundColor: colors.surfaceHover, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 14, fontSize: 15, color: colors.textPrimary, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
   btn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 15, alignItems: 'center' },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  btnText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
   sent: { color: colors.textSecondary, fontSize: 14, lineHeight: 22, marginBottom: 24 },
 });

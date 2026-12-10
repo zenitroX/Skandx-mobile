@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ListingCard } from '@/components/ListingCard';
 import { StaleNotice } from '@/components/StaleNotice';
 import { missingConfig } from '@/lib/config';
+import { fonts } from '@/lib/typography';
 import { colors } from '@/lib/colors';
 import { formatINRCompact } from '@/lib/format';
 import { useClosingSoon, useDistricts, useStats } from '@/hooks/queries';
@@ -116,17 +117,17 @@ function SectionHeader({ title }: { title: string }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  configWarn: { backgroundColor: '#FEE2E2', padding: 12, margin: 12, borderRadius: 8 },
-  configWarnTitle: { fontSize: 13, fontWeight: '700', color: '#991B1B' },
-  configWarnText: { fontSize: 12, color: '#991B1B', marginTop: 4 },
+  configWarn: { backgroundColor: colors.errorSoft, padding: 12, margin: 12, borderRadius: 8 },
+  configWarnTitle: { fontSize: 13, fontWeight: '700', color: colors.error },
+  configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
   hero: { backgroundColor: colors.primaryLight, padding: 24, paddingBottom: 20 },
-  heroTitle: { fontSize: 28, fontWeight: '800', color: colors.primary, letterSpacing: -0.5 },
+  heroTitle: { fontFamily: fonts.serif, fontSize: 30, color: colors.primary, letterSpacing: -0.5 },
   heroSub: { fontSize: 13, color: colors.primary, opacity: 0.8, marginTop: 4 },
   statsRow: { flexDirection: 'row', marginHorizontal: 12, marginVertical: 12, gap: 10 },
   stat: { flex: 1, backgroundColor: colors.surface, borderRadius: 10, padding: 12, alignItems: 'center' },
   statValue: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
   statLabel: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginHorizontal: 16, marginTop: 16, marginBottom: 8 },
+  sectionTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary, marginHorizontal: 16, marginTop: 16, marginBottom: 8 },
   districtPill: {
     backgroundColor: colors.primaryLight,
     borderRadius: 20,
