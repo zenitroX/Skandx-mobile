@@ -10,10 +10,10 @@ import { ListingCard } from '@/components/ListingCard';
 import { StaleNotice } from '@/components/StaleNotice';
 import { colors } from '@/lib/colors';
 import { useAuctionList, useFacets } from '@/hooks/queries';
-import type { AuctionFilters } from '@/lib/types';
+import type { AuctionFilters, TypeBucket } from '@/lib/types';
 
 export default function ListingsScreen() {
-  const params = useLocalSearchParams<{ district?: string }>();
+  const params = useLocalSearchParams<{ district?: string; type?: TypeBucket }>();
   const [q, setQ] = useState('');
   const [district, setDistrict] = useState<string[]>(params.district ? [params.district] : []);
   const [filterVisible, setFilterVisible] = useState(false);
@@ -26,7 +26,16 @@ export default function ListingsScreen() {
     if (params.district) setDistrict([params.district]);
   }
 
-  const filters: AuctionFilters = useMemo(() => ({ q: q.trim() || undefined, district: district.length ? district : undefined }), [q, district]);
+  // A type shortcut from the home screen filters by that bucket.
+  const routeType = params.type;
+  const filters: AuctionFilters = useMemo(
+    () => ({
+      q: q.trim() || undefined,
+      district: district.length ? district : undefined,
+      type: routeType ? [routeType] : undefined,
+    }),
+    [q, district, routeType],
+  );
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error } = useAuctionList(filters);
   const { data: facets } = useFacets();
 
