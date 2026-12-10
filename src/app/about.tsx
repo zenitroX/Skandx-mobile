@@ -37,7 +37,7 @@ export default function AboutScreen() {
         {/* Logo / hero */}
         <View style={styles.hero}>
           <Text style={styles.logoText}>SKANDX</Text>
-          <Text style={styles.tagline}>India's bank auction property marketplace</Text>
+          <Text style={styles.tagline}>India&apos;s bank auction property marketplace</Text>
           <Text style={styles.version}>Version {APP_VERSION}</Text>
         </View>
 
@@ -80,7 +80,7 @@ export default function AboutScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
+  container: { flex: 1, backgroundColor: colors.background },
   content: { paddingBottom: 40 },
   hero: {
     alignItems: 'center',
@@ -88,16 +88,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     backgroundColor: colors.primary,
   },
-  logoText: { fontSize: 32, fontWeight: '800', color: '#fff', letterSpacing: 1 },
+  logoText: { fontSize: 32, fontWeight: '800', color: colors.onPrimary, letterSpacing: 1 },
   tagline: { fontSize: 14, color: 'rgba(255,255,255,0.85)', marginTop: 6, textAlign: 'center' },
   version: { fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 8 },
   section: { marginTop: 24, paddingHorizontal: 16 },
-  sectionTitle: { fontSize: 12, fontWeight: '600', color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, gap: 2 },
-  body: { fontSize: 14, color: '#374151', lineHeight: 22 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E5E7EB' },
-  rowLabel: { fontSize: 14, color: '#374151' },
-  rowValue: { fontSize: 14, color: '#6B7280' },
+  sectionTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+  card: { backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 2 },
+  body: { fontSize: 14, color: colors.textPrimary, lineHeight: 22 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  rowLabel: { fontSize: 14, color: colors.textPrimary },
+  rowValue: { fontSize: 14, color: colors.textSecondary },
   link: { color: colors.primary },
-  copyright: { textAlign: 'center', fontSize: 12, color: '#9CA3AF', marginTop: 32, marginBottom: 8 },
+  copyright: { textAlign: 'center', fontSize: 12, color: colors.textTertiary, marginTop: 32, marginBottom: 8 },
 });

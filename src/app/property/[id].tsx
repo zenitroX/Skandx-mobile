@@ -1,24 +1,23 @@
 // Property detail screen.
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share,
+  ActivityIndicator, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share,
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EnquiryForm } from '@/components/EnquiryForm';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { StaleNotice } from '@/components/StaleNotice';
 import { TypeBadge } from '@/components/TypeBadge';
 import { colors } from '@/lib/colors';
-import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
-import { useAuction } from '@/hooks/queries';
+import { countdownLabel, formatDate, formatINR, titleCase } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
-import { useCompare } from '@/providers/CompareProvider';
-import { MAX_COMPARE } from '@/providers/CompareProvider';
-import { recordView, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
-import { supabase } from '@/lib/supabase';
+import { MAX_COMPARE, useCompare } from '@/providers/CompareProvider';
+import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
 import { config } from '@/lib/config';
 
 export default function PropertyDetailScreen() {
@@ -29,17 +28,21 @@ export default function PropertyDetailScreen() {
   const { data: watchlistIds } = useWatchlistIds();
   const toggleSaved = useToggleSaved();
   const [imgIndex, setImgIndex] = useState(0);
+  // Keeps the enquiry form above the keyboard; the offset accounts for the stack header.
+  const headerHeight = useHeaderHeight();
 
   const listing = data?.listing;
   const isSaved = !!listing && (watchlistIds ?? []).includes(listing.id);
   const isCompared = !!listing && inCompare(listing.id);
 
   // Record view
+  const userId = user?.id;
+  const listingId = listing?.id;
   useEffect(() => {
-    if (user && listing) {
-      recordView(user.id, listing.id);
+    if (userId && listingId) {
+      recordView(userId, listingId);
     }
-  }, [user?.id, listing?.id]);
+  }, [userId, listingId]);
 
   if (isLoading) {
     return (
@@ -94,7 +97,8 @@ export default function PropertyDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={headerHeight}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         <StaleNotice source={data?.source} />
 
         {/* Gallery */}
@@ -200,6 +204,8 @@ export default function PropertyDetailScreen() {
             </>
           )}
 
+          <EnquiryForm property={{ id: listing.id, title: listing.title }} />
+
           {/* Action buttons */}
           <View style={styles.actions}>
             {listing.noticePdfUrl && (
@@ -226,6 +232,7 @@ export default function PropertyDetailScreen() {
           </View>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Compare bar */}
       {compareIds.length > 0 && (
@@ -268,6 +275,7 @@ function ActionBtn({ label, onPress, secondary }: { label: string; onPress(): vo
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingText: { marginTop: 12, color: colors.textSecondary },
   errorText: { fontSize: 16, color: colors.error, textAlign: 'center' },
@@ -285,8 +293,8 @@ const styles = StyleSheet.create({
   priceBlock: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   priceLabel: { fontSize: 11, color: colors.textSecondary },
   price: { fontSize: 24, fontWeight: '800', color: colors.textPrimary },
-  dropBadge: { marginLeft: 12, backgroundColor: '#FEF3C7', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
-  dropText: { fontSize: 12, fontWeight: '600', color: '#92400E' },
+  dropBadge: { marginLeft: 12, backgroundColor: colors.warningSoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
+  dropText: { fontSize: 12, fontWeight: '600', color: colors.warningText },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginTop: 20, marginBottom: 6 },
   miniTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, marginTop: 10, marginBottom: 4 },
   risk: { fontSize: 12, color: colors.error, marginBottom: 4 },
@@ -294,7 +302,7 @@ const styles = StyleSheet.create({
   actions: { gap: 10, marginTop: 24 },
   actionBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   actionBtnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  actionBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  actionBtnText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
   actionBtnTextSecondary: { color: colors.textPrimary },
   compareBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: colors.primaryLight, borderTopWidth: 1, borderColor: colors.border },
   compareBarText: { fontSize: 13, color: colors.primary },

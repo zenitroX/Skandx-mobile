@@ -1,14 +1,16 @@
 // Advisor request form with agreement step for paid assistance types.
 // 5% agreement text is marked "proposed" – needs legal sign-off before launch.
 import { router, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet,
+  ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet,
   Switch, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/lib/colors';
+import { DUPLICATE_REQUEST_MESSAGE } from '@/lib/enquiry';
 import { parsePhone } from '@/lib/phone';
 import type { InquiryType } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
@@ -42,6 +44,8 @@ export default function AdvisorScreen() {
   const { data: propData, isLoading: propLoading } = useAuction(id);
   const { profile } = useAuth();
   const createLead = useCreateLead();
+  // Keeps the form above the keyboard; the offset accounts for the stack header.
+  const headerHeight = useHeaderHeight();
 
   const [inquiryType, setInquiryType] = useState<InquiryType>('GENERAL_GUIDANCE');
   const [phone, setPhone] = useState(profile.phone ?? '');
@@ -78,7 +82,7 @@ export default function AdvisorScreen() {
       setSubmitted(true);
     } catch (e: any) {
       if (e?.status === 409) {
-        setError('You already have an open request for this property.');
+        setError(DUPLICATE_REQUEST_MESSAGE);
       } else if (e?.status === 429) {
         setError('Too many requests. Please wait a moment and try again.');
       } else {
@@ -96,7 +100,7 @@ export default function AdvisorScreen() {
           <Text style={styles.successIcon}>✅</Text>
           <Text style={styles.successTitle}>Request sent!</Text>
           <Text style={styles.successRef}>Reference: {leadCode}</Text>
-          <Text style={styles.successText}>An advisor will contact you within one business day. You can track the status in your Profile under "Requests".</Text>
+          <Text style={styles.successText}>An advisor will contact you within one business day. You can track the status in your Profile under &quot;Requests&quot;.</Text>
           <TouchableOpacity style={styles.btn} onPress={() => router.back()}><Text style={styles.btnText}>Done</Text></TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -105,7 +109,7 @@ export default function AdvisorScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
         <ScrollView contentContainerStyle={styles.inner}>
           {listing && (
             <View style={styles.propCard}>
@@ -174,15 +178,15 @@ const styles = StyleSheet.create({
   radioActive: { borderColor: colors.primary, backgroundColor: colors.primary },
   typeLabel: { fontSize: 14, color: colors.textSecondary },
   typeLabelActive: { color: colors.primary, fontWeight: '600' },
-  input: { backgroundColor: colors.surface, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: colors.textPrimary, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
-  agreementBox: { backgroundColor: '#FEF9C3', borderRadius: 12, padding: 16, marginVertical: 12 },
-  agreementTitle: { fontSize: 13, fontWeight: '700', color: '#78350F', marginBottom: 8 },
-  agreementText: { fontSize: 12, color: '#78350F', lineHeight: 18, marginBottom: 12 },
+  input: { backgroundColor: colors.surfaceHover, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: colors.textPrimary, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
+  agreementBox: { backgroundColor: colors.warningSoft, borderRadius: 12, padding: 16, marginVertical: 12 },
+  agreementTitle: { fontSize: 13, fontWeight: '700', color: colors.warningText, marginBottom: 8 },
+  agreementText: { fontSize: 12, color: colors.warningText, lineHeight: 18, marginBottom: 12 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
-  switchLabel: { fontSize: 13, color: '#78350F', flex: 1 },
-  error: { backgroundColor: '#FEE2E2', color: '#991B1B', padding: 12, borderRadius: 8, marginBottom: 16, fontSize: 13 },
+  switchLabel: { fontSize: 13, color: colors.warningText, flex: 1 },
+  error: { backgroundColor: colors.errorSoft, color: colors.error, padding: 12, borderRadius: 8, marginBottom: 16, fontSize: 13 },
   btn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 8 },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  btnText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
   successBox: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center' },
   successIcon: { fontSize: 48, marginBottom: 16 },
   successTitle: { fontSize: 22, fontWeight: '700', color: colors.textPrimary, marginBottom: 6 },

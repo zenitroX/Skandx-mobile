@@ -22,14 +22,14 @@ const ROWS: { label: string; get: (l: any) => string }[] = [
 
 export default function CompareScreen() {
   const { ids, remove, clear } = useCompare();
-  const { data: listings, isLoading } = useAuctionsByIds(ids);
+  const { data: listings } = useAuctionsByIds(ids);
 
   if (ids.length === 0) {
     return (
       <SafeAreaView style={styles.safe} edges={['bottom']}>
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No properties selected</Text>
-          <Text style={styles.emptyText}>Tap "Add to compare" on a property to start comparing.</Text>
+          <Text style={styles.emptyText}>Tap &quot;Add to compare&quot; on a property to start comparing.</Text>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Text style={styles.backBtnText}>Browse listings</Text>
           </TouchableOpacity>
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, marginBottom: 8 },
   emptyText: { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
   backBtn: { marginTop: 20, backgroundColor: colors.primary, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
-  backBtnText: { color: '#fff', fontWeight: '700' },
+  backBtnText: { color: colors.onPrimary, fontWeight: '700' },
   headerRow: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   dataRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   labelCol: { width: LABEL_WIDTH, padding: 10 },

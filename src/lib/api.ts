@@ -44,6 +44,8 @@ async function request<T>(
   path: string,
   opts: { method?: string; query?: Query; body?: unknown; token?: string; signal?: AbortSignal } = {},
 ): Promise<T> {
+  // Build the URL first: a missing config is a setup error, not a network error.
+  const url = buildUrl(path, opts.query);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
   const onAbort = () => controller.abort();
@@ -56,7 +58,7 @@ async function request<T>(
 
     let res: Response;
     try {
-      res = await fetch(buildUrl(path, opts.query), {
+      res = await fetch(url, {
         method: opts.method ?? 'GET',
         headers,
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,

@@ -62,13 +62,6 @@ export function formatDate(value: string | null | undefined, withTime = false): 
   return d.toLocaleString('en-IN', { ...(withTime ? DATETIME_FMT : DATE_FMT), timeZone: 'Asia/Kolkata' });
 }
 
-/** Whole days from `now` until `value` (negative if past). Null if no date. */
-export function daysUntil(value: string | null | undefined, now: Date = new Date()): number | null {
-  const d = parseDate(value);
-  if (!d) return null;
-  return Math.ceil((d.getTime() - now.getTime()) / 86_400_000);
-}
-
 /** "Today", "Tomorrow", "In 5 days", "Ended". */
 export function countdownLabel(value: string | null | undefined, now: Date = new Date()): string | null {
   const d = parseDate(value);

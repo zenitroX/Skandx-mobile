@@ -1,19 +1,21 @@
 // Profile screen: account details, watchlist, recently viewed, my requests.
-import { FlashList } from '@shopify/flash-list';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/lib/colors';
 import { formatDate, formatINRCompact, titleCase } from '@/lib/format';
-import { parsePhone } from '@/lib/phone';
+import { parseIndianMobile } from '@/lib/phone';
+import { locationFailureMessage, PLACE_MAX } from '@/lib/place';
 import {
   useAuctionsByIds, useMyLeads, useRecentlyViewedIds,
   useToggleSaved, useWatchlistIds,
 } from '@/hooks/queries';
+import { CURRENT_PLACE_SUPPORTED, useCurrentPlace } from '@/hooks/useCurrentPlace';
 import type { ProfileMetadata } from '@/providers/AuthProvider';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -25,6 +27,9 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile.full_name ?? '');
   const [phone, setPhone] = useState(profile.phone ?? '');
+  const [city, setCity] = useState(profile.city ?? '');
+  const [locationError, setLocationError] = useState<{ message: string; settings: boolean } | null>(null);
+  const { detect, detecting } = useCurrentPlace();
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -45,13 +50,20 @@ export default function ProfileScreen() {
 
   async function saveProfile() {
     setProfileError(null);
+    let phoneValue: string | undefined;
     if (phone.trim()) {
-      const parsed = parsePhone(phone);
+      const parsed = parseIndianMobile(phone);
       if (!parsed.valid) { setProfileError(parsed.error ?? 'Invalid phone.'); return; }
+      phoneValue = parsed.e164; // saved as +91XXXXXXXXXX
     }
     setSaving(true);
     try {
-      const update: ProfileMetadata = { full_name: name.trim() || undefined, phone: phone.trim() || undefined };
+      // city: null removes a cleared location (Supabase merges metadata and drops null keys).
+      const update: ProfileMetadata = {
+        full_name: name.trim() || undefined,
+        phone: phoneValue,
+        city: city.trim() || null,
+      };
       await updateProfile(update);
       setEditing(false);
     } catch (e: any) {
@@ -59,6 +71,13 @@ export default function ProfileScreen() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function fillCurrentLocation() {
+    setLocationError(null);
+    const res = await detect();
+    if ('place' in res) setCity(res.place);
+    else setLocationError({ message: locationFailureMessage(res.failure), settings: res.failure === 'blocked' });
   }
 
   return (
@@ -71,8 +90,9 @@ export default function ProfileScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.userName}>{profile.full_name ?? 'No name'}</Text>
               <Text style={styles.userEmail}>{user.email}</Text>
+              {profile.city ? <Text style={styles.userEmail}>{profile.city}</Text> : null}
             </View>
-            <TouchableOpacity onPress={() => { setName(profile.full_name ?? ''); setPhone(profile.phone ?? ''); setEditing(!editing); }}>
+            <TouchableOpacity onPress={() => { setName(profile.full_name ?? ''); setPhone(profile.phone ?? ''); setCity(profile.city ?? ''); setLocationError(null); setEditing(!editing); }}>
               <Text style={styles.editLink}>{editing ? 'Cancel' : 'Edit'}</Text>
             </TouchableOpacity>
           </View>
@@ -81,7 +101,26 @@ export default function ProfileScreen() {
             <View style={styles.editForm}>
               {profileError && <Text style={styles.formError}>{profileError}</Text>}
               <TextInput style={styles.input} placeholder="Full name" value={name} onChangeText={setName} />
-              <TextInput style={styles.input} placeholder="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+              <TextInput style={styles.input} placeholder="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={18} />
+              <TextInput style={styles.input} placeholder="Preferred location (city or district)" value={city} onChangeText={setCity} autoCapitalize="words" maxLength={PLACE_MAX} />
+              {CURRENT_PLACE_SUPPORTED && (
+                <TouchableOpacity style={styles.locateBtn} onPress={fillCurrentLocation} disabled={detecting} accessibilityRole="button">
+                  {detecting
+                    ? <ActivityIndicator size="small" color={colors.primary} />
+                    : <Ionicons name="locate-outline" size={16} color={colors.primary} />}
+                  <Text style={styles.locateText}>{detecting ? 'Finding your location…' : 'Use current location'}</Text>
+                </TouchableOpacity>
+              )}
+              {locationError && (
+                <View>
+                  <Text style={styles.formError}>{locationError.message}</Text>
+                  {locationError.settings && (
+                    <TouchableOpacity onPress={() => Linking.openSettings()} accessibilityRole="link">
+                      <Text style={styles.locateText}>Open Settings</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
               <TouchableOpacity style={[styles.btn, saving && { opacity: 0.6 }]} onPress={saveProfile} disabled={saving}>
                 {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Save</Text>}
               </TouchableOpacity>
@@ -201,20 +240,22 @@ const styles = StyleSheet.create({
   guestText: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: 32 },
   btn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 24, alignItems: 'center', width: '100%' },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btnText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
   accountCard: { margin: 16, backgroundColor: colors.surface, borderRadius: 12, padding: 16 },
   accountHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '700', fontSize: 20 },
+  avatarText: { color: colors.onPrimary, fontWeight: '700', fontSize: 20 },
   userName: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
   userEmail: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   editLink: { color: colors.primary, fontSize: 13 },
   editForm: { marginTop: 16, gap: 10 },
   formError: { color: colors.error, fontSize: 13, marginBottom: 8 },
+  locateBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 },
+  locateText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   input: { backgroundColor: colors.background, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border },
   tabBar: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 8, backgroundColor: colors.surface, borderRadius: 10, padding: 4 },
   tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
-  tabBtnActive: { backgroundColor: colors.background, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
+  tabBtnActive: { backgroundColor: colors.background, shadowColor: colors.shadow, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
   tabLabel: { fontSize: 13, color: colors.textSecondary },
   tabLabelActive: { color: colors.primary, fontWeight: '700' },
   emptyTab: { textAlign: 'center', color: colors.textSecondary, marginTop: 40 },
@@ -228,7 +269,7 @@ const styles = StyleSheet.create({
   leadFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   leadDate: { fontSize: 11, color: colors.textDisabled },
   statusBadge: { borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3 },
-  statusText: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  statusText: { color: colors.onPrimary, fontSize: 11, fontWeight: '600' },
   aboutBtn: { marginTop: 24, marginHorizontal: 24, alignItems: 'center' },
   aboutText: { color: colors.textSecondary, fontSize: 14 },
   signOutBtn: { marginTop: 12, marginBottom: 24, marginHorizontal: 24, alignItems: 'center' },

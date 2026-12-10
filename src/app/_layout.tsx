@@ -1,12 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import {
+  Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import { Newsreader_600SemiBold } from '@expo-google-fonts/newsreader';
+import { Redirect, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/providers/AuthProvider';
 import { CompareProvider } from '@/providers/CompareProvider';
 import { colors } from '@/lib/colors';
+import { loadOnboarded, useOnboarded } from '@/lib/onboarding';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,12 +25,26 @@ const queryClient = new QueryClient({
 });
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Newsreader_600SemiBold,
+  });
+  // Show the welcome screen once, on first launch. Hooks run before any early return.
+  const onboarded = useOnboarded();
+  useEffect(() => {
+    void loadOnboarded();
+  }, []);
+
+  // Wait for fonts so headings never flash in the system face. On a font error, render with the fallback.
+  if (!fontsLoaded && !fontError) return null;
+  if (onboarded === null) return null;
+
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <CompareProvider>
             <StatusBar style="dark" />
+            {onboarded === false ? <Redirect href="/welcome" /> : null}
             <Stack
               screenOptions={{
                 headerStyle: { backgroundColor: colors.background },
@@ -32,12 +52,14 @@ export default function RootLayout() {
                 headerShadowVisible: false,
               }}
             >
+              <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="property/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
               <Stack.Screen name="compare" options={{ title: 'Compare Properties', presentation: 'modal' }} />
               <Stack.Screen name="auth/sign-in" options={{ title: 'Sign In', headerShown: false }} />
               <Stack.Screen name="auth/sign-up" options={{ title: 'Create Account', headerShown: false }} />
               <Stack.Screen name="auth/forgot-password" options={{ title: 'Reset Password' }} />
+              <Stack.Screen name="auth/callback" options={{ headerShown: false, gestureEnabled: false }} />
               <Stack.Screen name="advisor/[id]" options={{ title: 'Talk to an Advisor' }} />
               <Stack.Screen name="about" options={{ title: 'About SKANDX' }} />
             </Stack>
@@ -47,5 +69,3 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({});

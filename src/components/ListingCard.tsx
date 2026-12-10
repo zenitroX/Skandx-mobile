@@ -59,12 +59,12 @@ export function ListingCard({ listing, onPress, compact = false }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     marginHorizontal: 12,
     marginVertical: 6,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOpacity: 0.07,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   location: { fontSize: 12, color: colors.textSecondary, marginBottom: 8 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
   price: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  drop: { fontSize: 12, fontWeight: '600', color: colors.accent },
+  drop: { fontSize: 12, fontWeight: '600', color: colors.warningText },
   countdown: { fontSize: 12, color: colors.primary, marginLeft: 'auto' },
   countdownEnded: { color: colors.textDisabled },
   bank: { fontSize: 11, color: colors.textSecondary },

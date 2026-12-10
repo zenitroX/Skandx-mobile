@@ -25,5 +25,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  text: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  text: { color: colors.onPrimary, fontSize: 11, fontWeight: '600' },
 });
