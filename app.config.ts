@@ -14,7 +14,8 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'light',
+  // Follows the phone's light/dark setting; src/theme/ThemeProvider.tsx can override it in the app.
+  userInterfaceStyle: 'automatic',
   ios: {
     supportsTablet: true,
     bundleIdentifier: BUNDLE_ID,
@@ -38,6 +39,17 @@ const config: ExpoConfig = {
     'expo-image',
     'expo-web-browser',
     'expo-font',
+    [
+      'expo-splash-screen',
+      {
+        // Same navy as the intro screen (INTRO_BACKGROUND in src/theme/tokens.ts), in both
+        // light and dark mode, so the native splash hands off to the intro without a flash.
+        // No image: assets/splash-icon.png is still the Expo template grid, which would flash
+        // white on navy. Add a brand mark here once one exists.
+        backgroundColor: '#0B111E',
+        dark: { backgroundColor: '#0B111E' },
+      },
+    ],
     [
       'expo-location',
       {

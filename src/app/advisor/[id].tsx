@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { DUPLICATE_REQUEST_MESSAGE } from '@/lib/enquiry';
 import { parsePhone } from '@/lib/phone';
 import type { InquiryType } from '@/lib/types';
@@ -40,6 +40,8 @@ const AGREEMENT_TEXT =
   "I agree that if I proceed with purchasing this property with SKANDX's assistance, SKANDX will be entitled to a service fee of 5% of the final hammer price at auction. This agreement is in effect once I submit this request and choose a paid assistance type.";
 
 export default function AdvisorScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: propData, isLoading: propLoading } = useAuction(id);
   const { profile } = useAuth();
@@ -164,7 +166,7 @@ export default function AdvisorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   inner: { padding: 16, paddingBottom: 32 },

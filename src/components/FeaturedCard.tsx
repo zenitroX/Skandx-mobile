@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { colors } from '@/lib/colors';
+import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { countdownLabel, formatINRCompact } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import { fonts } from '@/lib/typography';
@@ -10,6 +10,7 @@ import { TypeBadge } from './TypeBadge';
 
 /** Large horizontal card for the home screen's featured row. */
 export function FeaturedCard({ listing, onPress }: { listing: Listing; onPress(): void }) {
+  const styles = useLegacyStyles(makeStyles);
   const countdown = countdownLabel(listing.auctionDate);
 
   return (
@@ -45,7 +46,7 @@ export function FeaturedCard({ listing, onPress }: { listing: Listing; onPress()
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   card: {
     width: 260,
     backgroundColor: colors.surface,

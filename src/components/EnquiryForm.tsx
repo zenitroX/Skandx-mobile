@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { AuthField } from '@/components/AuthField';
 import { useCreateLead } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import {
   buildLeadBody, enquiryErrorMessage, isSignInError, MESSAGE_MAX, validateEnquiry,
   type EnquiryErrors, type EnquiryValues,
@@ -17,6 +17,7 @@ import { useAuth } from '@/providers/AuthProvider';
 type Property = { id: string; title: string };
 
 export function EnquiryForm({ property }: { property: Property }) {
+  const styles = useLegacyStyles(makeStyles);
   const { user, profile } = useAuth();
 
   if (!user) {
@@ -42,6 +43,8 @@ export function EnquiryForm({ property }: { property: Property }) {
 }
 
 function SignedInForm({ property, initial }: { property: Property; initial: EnquiryValues }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const createLead = useCreateLead();
   const [values, setValues] = useState<EnquiryValues>(initial);
   const [errors, setErrors] = useState<EnquiryErrors>({});
@@ -164,7 +167,7 @@ function SignedInForm({ property, initial }: { property: Property; initial: Enqu
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   card: { marginTop: 24, padding: 16, borderRadius: 16, backgroundColor: colors.surface },
   heading: { fontFamily: fonts.serif, fontSize: 20, color: colors.textPrimary, marginBottom: 12 },
   body: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginBottom: 12 },

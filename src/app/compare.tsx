@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/colors';
+import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { formatDate, formatINR } from '@/lib/format';
 import { useAuctionsByIds } from '@/hooks/queries';
 import { useCompare } from '@/providers/CompareProvider';
@@ -21,6 +21,7 @@ const ROWS: { label: string; get: (l: any) => string }[] = [
 ];
 
 export default function CompareScreen() {
+  const styles = useLegacyStyles(makeStyles);
   const { ids, remove, clear } = useCompare();
   const { data: listings } = useAuctionsByIds(ids);
 
@@ -87,7 +88,7 @@ export default function CompareScreen() {
 const COL_WIDTH = 160;
 const LABEL_WIDTH = 110;
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, marginBottom: 8 },

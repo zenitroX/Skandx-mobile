@@ -2,13 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
 
 type Props = TextInputProps & { label: string; secure?: boolean };
 
 /** Labelled, borderless pill input. Password fields get a show/hide toggle. */
 export function AuthField({ label, secure = false, ...rest }: Props) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const [hidden, setHidden] = useState(secure);
 
   return (
@@ -36,7 +38,7 @@ export function AuthField({ label, secure = false, ...rest }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   wrap: { marginBottom: 16 },
   label: { fontFamily: fonts.sansSemi, fontSize: 14, color: colors.textPrimary, marginBottom: 8 },
   box: {
