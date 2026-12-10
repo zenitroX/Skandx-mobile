@@ -1,4 +1,6 @@
+import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router/tabs';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/lib/colors';
 import { fonts } from '@/lib/typography';
@@ -12,7 +14,13 @@ export default function TabLayout() {
         headerStyle: { backgroundColor: colors.background },
         headerShadowVisible: false,
         headerTintColor: colors.textPrimary,
-        // Floating, rounded tab bar as in the reference design.
+        // Floating, rounded tab bar with a frosted-glass background (DESIGN.md section 2.5).
+        tabBarBackground: () => (
+          <View style={StyleSheet.absoluteFill}>
+            <BlurView intensity={70} tint="light" style={StyleSheet.absoluteFill} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.72)' }]} />
+          </View>
+        ),
         tabBarStyle: {
           position: 'absolute',
           left: 16,
@@ -21,7 +29,8 @@ export default function TabLayout() {
           height: 64,
           borderRadius: 24,
           borderTopWidth: 0,
-          backgroundColor: colors.surface,
+          backgroundColor: 'transparent',
+          overflow: 'hidden',
           paddingBottom: 8,
           shadowColor: colors.shadow,
           shadowOpacity: 0.12,
