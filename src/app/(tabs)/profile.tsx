@@ -96,7 +96,6 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-        {flags.themeToggle ? <ThemeToggle style={styles.themeToggle} /> : null}
       <ScrollView contentContainerStyle={{ paddingBottom: space }}>
         {/* Account section */}
         <View style={styles.accountCard}>
@@ -107,6 +106,7 @@ export default function ProfileScreen() {
               <Text style={styles.userEmail}>{user.email}</Text>
               {profile.city ? <Text style={styles.userEmail}>{profile.city}</Text> : null}
             </View>
+            {flags.themeToggle ? <ThemeToggle /> : null}
             <TouchableOpacity onPress={() => { setName(profile.full_name ?? ''); setPhone(profile.phone ?? ''); setCity(profile.city ?? ''); setLocationError(null); setEditing(!editing); }}>
               <Text style={styles.editLink}>{editing ? 'Cancel' : 'Edit'}</Text>
             </TouchableOpacity>
@@ -281,7 +281,7 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: -4 },
   tabBar: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 8, backgroundColor: colors.surface, borderRadius: 10, padding: 4 },
   tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
-  tabBtnActive: { backgroundColor: colors.background, shadowColor: colors.shadow, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
+  tabBtnActive: { backgroundColor: colors.background },
   tabLabel: { fontSize: 13, color: colors.textSecondary },
   tabLabelActive: { color: colors.primary, fontWeight: '700' },
   emptyTab: { textAlign: 'center', color: colors.textSecondary, marginTop: 40 },

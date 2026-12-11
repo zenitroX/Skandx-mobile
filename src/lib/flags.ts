@@ -36,7 +36,7 @@ export const flags: Record<FlagName, boolean> = {
   /** Share button with a tilt and a spring-up preview sheet. */
   share: false,
   /** Sun/moon toggle on the profile screen to override the system theme. */
-  themeToggle: false,
+  themeToggle: true,
   /** 300 ms crossfade of every themed colour when the theme changes. */
   themeCrossfade: false,
   /** A scan line sweeps across the search results while they load. */
