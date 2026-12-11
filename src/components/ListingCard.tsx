@@ -2,7 +2,6 @@
 // (scale) and springs back; the first time a card appears it fades in and
 // rises a little. Its photo carries a shared transition tag so it grows into the detail gallery.
 // All motion runs in gesture worklets / animated styles on the UI thread.
-import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { memo, useEffect } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -16,9 +15,9 @@ import { flags } from '@/lib/flags';
 import { countdownLabel, countdownTone, formatINRCompact, titleCase, type CountdownTone } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import { photoTag, softSpring } from '@/lib/sharedTransition';
-import type { TypeBucket } from '@/lib/types';
 import { fonts } from '@/lib/typography';
 import { ThemedText, useTheme, useThemeColorStyle, type ColorToken, type ThemeColorMap } from '@/theme';
+import { CategoryPlaceholder } from './CategoryPlaceholder';
 import { LikeButton } from './LikeButton';
 import { PHOTO_BLURHASH } from './photoPlaceholder';
 
@@ -40,14 +39,6 @@ const entered = new Set<string>();
 
 const CARD_COLORS: ThemeColorMap = { backgroundColor: 'surface' };
 const TILT_DEG = 5;
-
-/** Matches the Explore type tiles. */
-const TYPE_ICONS: Record<TypeBucket, keyof typeof Ionicons.glyphMap> = {
-  residential: 'home-outline',
-  commercial: 'business-outline',
-  land: 'leaf-outline',
-  industrial: 'construct-outline',
-};
 
 const COUNTDOWN_PILL: Record<CountdownTone, { bg: ColorToken; fg: ColorToken }> = {
   urgent: { bg: 'warningSoft', fg: 'warningText' },
@@ -159,7 +150,7 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
                 accessible={false}
               />
             ) : (
-              <NoPhoto bucket={listing.typeBucket} />
+              <CategoryPlaceholder bucket={listing.typeBucket} />
             )}
           </Animated.View>
           <View style={styles.badges} pointerEvents="none">
@@ -204,21 +195,6 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
   );
 }
 
-/** Shown when the bank has not released photos: the category icon, clearly not a picture of the property. */
-function NoPhoto({ bucket }: { bucket: TypeBucket }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.noPhoto, { backgroundColor: colors.accentSoft }]}>
-      <Ionicons name={TYPE_ICONS[bucket]} size={28} color={colors.accent} />
-      <View style={[styles.pending, { backgroundColor: colors.surface }]}>
-        <ThemedText style={styles.pendingText} tone="textMuted">
-          Photos pending
-        </ThemedText>
-      </View>
-    </View>
-  );
-}
-
 export const ListingCard = memo(ListingCardBase);
 
 const styles = StyleSheet.create({
@@ -240,7 +216,4 @@ const styles = StyleSheet.create({
   drop: { fontSize: 12, fontFamily: fonts.sansSemi },
   pill: { marginLeft: 'auto', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   pillText: { fontSize: 11.5, fontFamily: fonts.sansSemi },
-  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  pending: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  pendingText: { fontSize: 11, fontFamily: fonts.sansSemi },
 });

@@ -31,6 +31,8 @@ import { recordView, useAuction, useLikes } from '@/services';
 import { ThemedText, ThemedView, useTheme, useThemedStyles, type ThemeColors } from '@/theme';
 
 const CLOSE_DISTANCE = 140;
+/** Extra scroll space under the page while the compare bar is showing, so it never covers the buttons. */
+const COMPARE_BAR_SPACE = 56;
 
 function ListingDetailScreen() {
   const params = useLocalSearchParams<{ id: string; photo?: string; tag?: string }>();
@@ -42,7 +44,6 @@ function ListingDetailScreen() {
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const galleryHeight = Math.round(width * 0.82);
 
   const listing = data?.listing;
   // The photo from the card renders on the first frame (the shared transition needs it mounted
@@ -52,6 +53,8 @@ function ListingDetailScreen() {
     const first = params.photo || loaded[0];
     return first ? [first, ...loaded.filter((u) => u !== first)] : [];
   }, [listing?.images, params.photo]);
+  // Without photos the gallery is only a short category placeholder under the header.
+  const galleryHeight = images.length > 0 ? Math.round(width * 0.82) : insets.top + 200;
 
   const userId = user?.id;
   const listingId = listing?.id;
@@ -127,13 +130,14 @@ function ListingDetailScreen() {
                 scrollY.value = Math.max(0, y);
               }}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+              contentContainerStyle={{ paddingBottom: insets.bottom + 32 + (compareIds.length > 0 ? COMPARE_BAR_SPACE : 0) }}
             >
               <PhotoGallery
                 images={images}
                 tag={params.tag}
                 height={galleryHeight}
                 topInset={insets.top}
+                bucket={listing?.typeBucket}
               />
 
               <ThemedView style={styles.body}>

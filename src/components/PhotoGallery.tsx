@@ -8,7 +8,9 @@ import Animated from 'react-native-reanimated';
 
 import { flags } from '@/lib/flags';
 import { softSpring } from '@/lib/sharedTransition';
+import type { TypeBucket } from '@/lib/types';
 import { useTheme } from '@/theme';
+import { CategoryPlaceholder } from './CategoryPlaceholder';
 import { PhotoViewer } from './PhotoViewer';
 import { PHOTO_BLURHASH } from './photoPlaceholder';
 
@@ -19,9 +21,11 @@ export interface PhotoGalleryProps {
   height: number;
   /** Status bar height, to keep the drag handle visible. */
   topInset?: number;
+  /** Listing category, for the placeholder shown when there are no photos. */
+  bucket?: TypeBucket;
 }
 
-export function PhotoGallery({ images, tag, height, topInset = 0 }: PhotoGalleryProps) {
+export function PhotoGallery({ images, tag, height, topInset = 0, bucket }: PhotoGalleryProps) {
   const { width } = useWindowDimensions();
   const { colors, name } = useTheme();
   const [page, setPage] = useState(0);
@@ -66,13 +70,10 @@ export function PhotoGallery({ images, tag, height, topInset = 0 }: PhotoGallery
                   accessible={false}
                 />
               </Pressable>
-            ) : (
-              <View style={styles.noPhoto}>
-                <Animated.Text style={[styles.noPhotoText, { color: colors.textFaint }]}>
-                  No photos released by the bank yet
-                </Animated.Text>
-              </View>
-            )}
+            ) : bucket ? (
+              // Padded down so the icon sits below the detail header drawn over the gallery.
+              <CategoryPlaceholder bucket={bucket} style={{ paddingTop: topInset + 44 }} />
+            ) : null}
           </Animated.View>
         )}
       />
@@ -112,6 +113,4 @@ const styles = StyleSheet.create({
   dots: { position: 'absolute', bottom: 14, alignSelf: 'center', flexDirection: 'row', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
   dotOn: { width: 16, backgroundColor: '#FFFFFF' },
-  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  noPhotoText: { fontSize: 13 },
 });

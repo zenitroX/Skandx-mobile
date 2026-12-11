@@ -1,5 +1,5 @@
-// Floating bottom tab bar on a near-opaque surface with a soft shadow, so cards and text never
-// show through it. The accent pill springs between tabs
+// Floating bottom tab bar on an opaque surface with a soft shadow, so cards and text never show
+// through it. The accent pill springs between tabs
 // (TabIndicator), the active icon grows slightly, and each tap gives a light haptic.
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from 'expo-router/tabs';
@@ -35,15 +35,8 @@ type IconName = keyof typeof Ionicons.glyphMap;
 const ICONS: Record<string, [IconName, IconName]> = {
   index: ['home', 'home-outline'],
   search: ['search', 'search-outline'],
-  explore: ['compass', 'compass-outline'],
   profile: ['person', 'person-outline'],
 };
-
-/** Turns a #RRGGBB theme colour into an rgba() string with the given opacity. */
-function withAlpha(hex: string, alpha: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
 
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -55,7 +48,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     <Animated.View
       style={[
         styles.bar,
-        { bottom: insets.bottom + GAP, backgroundColor: withAlpha(colors.surface, 0.98), shadowColor: colors.shadow },
+        { bottom: insets.bottom + GAP, backgroundColor: colors.surface, shadowColor: colors.shadow },
       ]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
@@ -68,7 +61,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
           const label = typeof options.title === 'string' ? options.title : route.name;
           const onPress = () => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (flags.tabMotion) lightTap();
+            lightTap();
             if (!focused && !event.defaultPrevented) navigateToTab(route.key);
           };
           return (

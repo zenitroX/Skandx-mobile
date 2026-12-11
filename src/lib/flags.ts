@@ -20,8 +20,8 @@ export type FlagName =
   | 'filterSheet';
 
 export const flags: Record<FlagName, boolean> = {
-  /** Sliding tab indicator, icon scale, screen fade/slide, tab haptics. */
-  tabMotion: true,
+  /** Sliding tab indicator, icon spring, screen fade/slide. Off: tabs switch instantly. */
+  tabMotion: false,
   /** Card entrance, card press depth, collapsing blurred header, skeleton shimmer. */
   scrollMotion: true,
   /** Like: Skia dot burst and haptics (the heart itself always animates). */

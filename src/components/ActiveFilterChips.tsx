@@ -1,5 +1,5 @@
 // Removable chips for the active search filters, shown above the results. A chip clears just its
-// own filter; "Clear all" resets the set, including filters that came from a Home or Explore shortcut.
+// own filter; "Clear all" resets the set, including filters that came from a Home shortcut.
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 

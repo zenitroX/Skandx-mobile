@@ -1,4 +1,4 @@
-import { isUnknownPlace, joinPlaceParts, mapListing, portalHost, typeBucketFor } from './listing';
+import { isPlaceholderValue, joinPlaceParts, mapListing, portalHost, typeBucketFor } from './listing';
 import type { ApiListing } from './types';
 
 const base = { id: 42, slug: null } as unknown as ApiListing;
@@ -77,6 +77,11 @@ describe('mapListing', () => {
     expect(l.locationLine).toBe('No.74 Thuvarasi Village, Chennai, Tamil Nadu');
   });
 
+  it('drops a placeholder branch name', () => {
+    expect(mapListing({ ...base, branch_name: 'Not available' } as unknown as ApiListing).branchName).toBeNull();
+    expect(mapListing({ ...base, branch_name: 'Anna Nagar' } as unknown as ApiListing).branchName).toBe('Anna Nagar');
+  });
+
   it('parses JSON-encoded string arrays and object entries', () => {
     const l = mapListing({
       ...base,
@@ -113,10 +118,10 @@ describe('joinPlaceParts', () => {
   });
 });
 
-describe('isUnknownPlace', () => {
-  it.each([['Unknown', true], [' unknown ', true], ['NA', true], ['-', true], ['', true], [null, true], ['Chennai', false]])(
+describe('isPlaceholderValue', () => {
+  it.each([['Unknown', true], [' unknown ', true], ['Not available', true], ['NA', true], ['-', true], ['', true], [null, true], ['Chennai', false]])(
     '%p -> %p',
-    (value, expected) => expect(isUnknownPlace(value)).toBe(expected),
+    (value, expected) => expect(isPlaceholderValue(value)).toBe(expected),
   );
 });
 

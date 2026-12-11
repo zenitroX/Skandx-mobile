@@ -43,7 +43,7 @@ function SearchScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
-  // A shortcut from Home or Explore (district or type) replaces the filters, during render.
+  // A shortcut from Home (district or type) replaces the filters, during render.
   const routeKey = `${params.district ?? ''}|${params.type ?? ''}`;
   const [seenRouteKey, setSeenRouteKey] = useState(routeKey);
   if (routeKey !== seenRouteKey) {

@@ -1,5 +1,5 @@
-// Bottom tabs: Home, Search, Explore, Profile. Custom floating bar (components/TabBar.tsx) and a
-// 240 ms fade-and-shift between screens (the old one fades and slides out, the new one comes in).
+// Bottom tabs: Home, Search, Profile. Custom floating bar (components/TabBar.tsx); with the tabMotion
+// flag on, a 240 ms fade-and-shift between screens (the old one fades and slides out, the new one comes in).
 import { Tabs, type BottomTabNavigationOptions } from 'expo-router/tabs';
 import { Easing } from 'react-native';
 
@@ -39,7 +39,6 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="search" options={{ title: 'Search' }} />
-      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );

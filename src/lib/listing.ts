@@ -71,11 +71,11 @@ export function typeBucketFor(category: string | null | undefined): TypeBucket {
 
 // shortcut: matches the stock-photo hosts the backend uses today; drop it once the API marks stock images.
 const STOCK_PHOTO = /^https?:\/\/([^/]*\.)?(unsplash|pexels|pixabay)\.com\//i;
-const UNKNOWN_PLACE = /^(unknown|n\/?a|null|none|-+)$/i;
+const PLACEHOLDER = /^(unknown|not available|n\/?a|null|none|-+)$/i;
 
-/** True for empty values and the placeholders the scraper writes when it has no place name. */
-export function isUnknownPlace(value: string | null | undefined): boolean {
-  return !value || UNKNOWN_PLACE.test(value.trim());
+/** True for empty values and the placeholders the scraper writes when it has no value ("Unknown", "Not available"). */
+export function isPlaceholderValue(value: string | null | undefined): boolean {
+  return !value || PLACEHOLDER.test(value.trim());
 }
 
 /**
@@ -90,7 +90,7 @@ export function joinPlaceParts(parts: (string | null | undefined)[]): string {
     for (const raw of (part ?? '').split(',')) {
       const s = raw.trim();
       const key = s.toLowerCase();
-      if (isUnknownPlace(s) || seen.has(key)) continue;
+      if (isPlaceholderValue(s) || seen.has(key)) continue;
       seen.add(key);
       out.push(s === key ? titleCase(s) : s);
     }
@@ -176,7 +176,7 @@ export function mapListing(raw: ApiListing): Listing {
     routeKey: str(raw.slug) ?? String(raw.id),
     title: str(raw.property_title) ?? str(raw.project_name) ?? 'Bank auction property',
     bankName: str(raw.bank_name),
-    branchName: str(raw.branch_name),
+    branchName: isPlaceholderValue(str(raw.branch_name)) ? null : str(raw.branch_name),
     sourcePortal: str(raw.source_portal),
     noticePdfUrl: str(raw.source_pdf_url),
     biddingPortalUrl: str(raw.bidding_portal_url),
