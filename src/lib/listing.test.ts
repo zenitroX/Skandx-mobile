@@ -1,4 +1,4 @@
-import { mapListing, typeBucketFor } from './listing';
+import { isUnknownPlace, joinPlaceParts, mapListing, portalHost, typeBucketFor } from './listing';
 import type { ApiListing } from './types';
 
 const base = { id: 42, slug: null } as unknown as ApiListing;
@@ -57,6 +57,26 @@ describe('mapListing', () => {
     expect(l.locationLine).toBe('Anna Nagar, Chennai, Tamil Nadu');
   });
 
+  it('drops stock photos the backend fills in, leaving the listing without real images', () => {
+    const l = mapListing({
+      ...base,
+      images: ['https://images.unsplash.com/photo-1?w=800', 'https://cdn.example/real.jpg'],
+    } as unknown as ApiListing);
+    expect(l.images).toEqual(['https://cdn.example/real.jpg']);
+    const stockOnly = mapListing({ ...base, images: ['https://images.unsplash.com/photo-2'] } as unknown as ApiListing);
+    expect(stockOnly.hasRealImages).toBe(false);
+  });
+
+  it('removes repeated and Unknown segments from the location line', () => {
+    const l = mapListing({
+      ...base,
+      village_or_locality: 'No.74 Thuvarasi Village, Chennai, Tamil Nadu',
+      district: 'Chennai',
+      state: 'Tamil Nadu',
+    } as unknown as ApiListing);
+    expect(l.locationLine).toBe('No.74 Thuvarasi Village, Chennai, Tamil Nadu');
+  });
+
   it('parses JSON-encoded string arrays and object entries', () => {
     const l = mapListing({
       ...base,
@@ -77,5 +97,37 @@ describe('mapListing', () => {
   it('uses the ui_type fallback when asset_category is missing', () => {
     const l = mapListing({ ...base, ui_type: 'Industrial shed' } as unknown as ApiListing);
     expect(l.typeBucket).toBe('industrial');
+  });
+});
+
+describe('joinPlaceParts', () => {
+  it('deduplicates comma-separated segments, ignoring case', () => {
+    expect(joinPlaceParts(['Chennai, Chennai, Tamil Nadu, Chennai, Tamil Nadu'])).toBe('Chennai, Tamil Nadu');
+    expect(joinPlaceParts(['chennai', 'CHENNAI', 'Tamil Nadu'])).toBe('Chennai, Tamil Nadu');
+  });
+
+  it('drops Unknown and empty parts and title-cases lowercase names', () => {
+    expect(joinPlaceParts(['Chennai', 'Unknown', null, ' ', 'Tamil Nadu'])).toBe('Chennai, Tamil Nadu');
+    expect(joinPlaceParts(['karaikudi', 'Tamil Nadu'])).toBe('Karaikudi, Tamil Nadu');
+    expect(joinPlaceParts(['OMR Road'])).toBe('OMR Road');
+  });
+});
+
+describe('isUnknownPlace', () => {
+  it.each([['Unknown', true], [' unknown ', true], ['NA', true], ['-', true], ['', true], [null, true], ['Chennai', false]])(
+    '%p -> %p',
+    (value, expected) => expect(isUnknownPlace(value)).toBe(expected),
+  );
+});
+
+describe('portalHost', () => {
+  it('returns the bare host of the bidding link', () => {
+    expect(portalHost('https://www.baanknet.com/eauction/123?x=1')).toBe('baanknet.com');
+    expect(portalHost('https://ibapi.in')).toBe('ibapi.in');
+  });
+
+  it('returns null without a usable link', () => {
+    expect(portalHost(null)).toBeNull();
+    expect(portalHost('not a url')).toBeNull();
   });
 });

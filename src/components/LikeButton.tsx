@@ -13,7 +13,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { flags } from '@/lib/flags';
 import { likeTap } from '@/lib/haptics';
-import { useTheme } from '@/theme';
+import { BRAND_PRIMARY, palettes, useTheme } from '@/theme';
 
 export interface LikeButtonProps {
   liked: boolean;
@@ -21,8 +21,11 @@ export interface LikeButtonProps {
   onChange(next: boolean): void;
   /** Icon size; the touch target is at least 44 pt. */
   size?: number;
-  /** 'onImage' adds a dark disc behind the heart for contrast over photos. */
-  tone?: 'onImage' | 'onSurface';
+  /**
+   * 'onImage': dark disc for contrast over photos (detail header). 'card': solid white disc with a
+   * soft shadow, so the heart stands out on bright or busy card photos.
+   */
+  tone?: 'onImage' | 'card' | 'onSurface';
   /** A parent tap (e.g. the card) that must not fire when the heart is tapped. */
   blocks?: TapGesture;
   style?: StyleProp<ViewStyle>;
@@ -82,7 +85,20 @@ export function LikeButton({ liked, onChange, size = 22, tone = 'onImage', block
   const heartStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const fillStyle = useAnimatedStyle(() => ({ opacity: fill.get() }));
   const outlineStyle = useAnimatedStyle(() => ({ opacity: 1 - fill.get() * 0.9 }));
-  const outlineColor = tone === 'onImage' ? '#FFFFFF' : colors.textMuted;
+  const onWhite = tone === 'card';
+  // On the white disc the colours stay the light-theme ones in both themes, for contrast.
+  const outlineColor = tone === 'onImage' ? '#FFFFFF' : onWhite ? palettes.light.text : colors.textMuted;
+  const fillColor = onWhite ? BRAND_PRIMARY : colors.accent;
+  const heart = (
+    <Animated.View style={heartStyle}>
+      <Animated.View style={outlineStyle}>
+        <Ionicons name="heart-outline" size={size} color={outlineColor} />
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, fillStyle]}>
+        <Ionicons name="heart" size={size} color={fillColor} />
+      </Animated.View>
+    </Animated.View>
+  );
 
   return (
     <GestureDetector gesture={tap}>
@@ -103,15 +119,20 @@ export function LikeButton({ liked, onChange, size = 22, tone = 'onImage', block
             ))}
           </Canvas>
         ) : null}
-        {tone === 'onImage' ? <View style={[styles.disc, { width: size * 1.75, height: size * 1.75, borderRadius: size }]} /> : null}
-        <Animated.View style={heartStyle}>
-          <Animated.View style={outlineStyle}>
-            <Ionicons name="heart-outline" size={size} color={outlineColor} />
-          </Animated.View>
-          <Animated.View style={[StyleSheet.absoluteFill, fillStyle]}>
-            <Ionicons name="heart" size={size} color={colors.accent} />
-          </Animated.View>
-        </Animated.View>
+        {tone === 'onSurface' ? (
+          heart
+        ) : (
+          // The disc wraps the heart: on Android a raised sibling would be drawn over it.
+          <View
+            style={[
+              styles.center,
+              onWhite ? styles.whiteDisc : styles.darkDisc,
+              { width: size * 1.75, height: size * 1.75, borderRadius: size },
+            ]}
+          >
+            {heart}
+          </View>
+        )}
       </View>
     </GestureDetector>
   );
@@ -142,5 +163,13 @@ function BurstDot({ index, progress, center, reach, color }: BurstDotProps) {
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   burst: { position: 'absolute' },
-  disc: { position: 'absolute', backgroundColor: 'rgba(11,17,30,0.32)' },
+  darkDisc: { backgroundColor: 'rgba(11,17,30,0.32)' },
+  whiteDisc: {
+    backgroundColor: '#FFFFFF',
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
 });

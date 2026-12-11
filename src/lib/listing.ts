@@ -1,9 +1,10 @@
 // Normalises an API listing into the shape the screens use.
 // Mirrors the intent of the web app's mapAuctionItem (frontend/src/data/api.js),
-// except that missing photos are NOT filled with stock pictures: the UI shows a
-// labelled placeholder instead, so buyers never mistake stock images for the property.
+// except that missing photos are NOT filled with stock pictures, and stock pictures the
+// backend fills in are dropped: the UI shows a labelled category placeholder instead, so
+// buyers never mistake a stock image for the property.
 
-import { toNumber } from './format';
+import { titleCase, toNumber } from './format';
 import type { ApiListing, Boundaries, TypeBucket, VerificationDimensions } from './types';
 
 export interface Listing {
@@ -68,6 +69,41 @@ export function typeBucketFor(category: string | null | undefined): TypeBucket {
   return 'residential';
 }
 
+// shortcut: matches the stock-photo hosts the backend uses today; drop it once the API marks stock images.
+const STOCK_PHOTO = /^https?:\/\/([^/]*\.)?(unsplash|pexels|pixabay)\.com\//i;
+const UNKNOWN_PLACE = /^(unknown|n\/?a|null|none|-+)$/i;
+
+/** True for empty values and the placeholders the scraper writes when it has no place name. */
+export function isUnknownPlace(value: string | null | undefined): boolean {
+  return !value || UNKNOWN_PLACE.test(value.trim());
+}
+
+/**
+ * One location line from scraped parts. Each part is split on commas; placeholders and repeats
+ * (ignoring case) are dropped and all-lowercase names are title-cased:
+ * ["Chennai, Chennai, Tamil Nadu", "Chennai", "Tamil Nadu"] -> "Chennai, Tamil Nadu".
+ */
+export function joinPlaceParts(parts: (string | null | undefined)[]): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    for (const raw of (part ?? '').split(',')) {
+      const s = raw.trim();
+      const key = s.toLowerCase();
+      if (isUnknownPlace(s) || seen.has(key)) continue;
+      seen.add(key);
+      out.push(s === key ? titleCase(s) : s);
+    }
+  }
+  return out.join(', ');
+}
+
+/** The public auction site a bid link points to: "https://www.baanknet.com/x" -> "baanknet.com". */
+export function portalHost(url: string | null | undefined): string | null {
+  const m = /^https?:\/\/(?:www\.)?([^/:?#\s]+)/i.exec(url ?? '');
+  return m ? m[1].toLowerCase() : null;
+}
+
 function str(value: unknown): string | null {
   if (typeof value === 'string') {
     const t = value.trim();
@@ -110,7 +146,8 @@ function httpUrls(value: unknown): string[] {
   return parsed
     .map((item) => (typeof item === 'string' ? item : (item as { url?: unknown })?.url))
     .filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
-    .map((u) => u.trim());
+    .map((u) => u.trim())
+    .filter((u) => !STOCK_PHOTO.test(u));
 }
 
 function objectOrNull<T>(value: unknown): T | null {
@@ -128,9 +165,7 @@ export function mapListing(raw: ApiListing): Listing {
   const taluk = str(raw.taluk);
   const district = str(raw.district);
   const state = str(raw.state);
-  const locationLine = [locality, taluk && taluk !== locality ? taluk : null, district, state]
-    .filter(Boolean)
-    .join(', ');
+  const locationLine = joinPlaceParts([locality, taluk, district, state]);
 
   const boundaries = objectOrNull<Boundaries>(raw.boundaries);
   const hasBoundary = !!boundaries && ['north', 'south', 'east', 'west'].some((k) => str((boundaries as any)[k]));

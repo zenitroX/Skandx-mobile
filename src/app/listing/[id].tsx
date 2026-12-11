@@ -1,6 +1,7 @@
 // Listing detail. Opens as a transparent screen over the list: the card photo grows into the
 // gallery (shared element), photos swipe sideways, and dragging down (on the photo, or anywhere
 // while scrolled to the top) shrinks the page and reveals the list until it closes.
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -21,6 +22,7 @@ import { ShareButton } from '@/components/ShareButton';
 import { StaleNotice } from '@/components/StaleNotice';
 import { flags } from '@/lib/flags';
 import { countdownLabel, formatDate, formatINR, titleCase } from '@/lib/format';
+import { portalHost } from '@/lib/listing';
 import { withSharedBoundary } from '@/lib/sharedTransition';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
@@ -101,6 +103,9 @@ function ListingDetailScreen() {
 
   const countdown = countdownLabel(listing?.auctionDate);
   const isCompared = !!listing && inCompare(listing.id);
+  const compareFull = !isCompared && compareIds.length >= MAX_COMPARE;
+  // The public auction site, from the bid link. source_portal can hold an internal scraper name.
+  const portal = portalHost(listing?.biddingPortalUrl);
 
   return (
     <View style={styles.flex}>
@@ -205,7 +210,7 @@ function ListingDetailScreen() {
                     <Section title="Bank" />
                     <Row label="Bank" value={listing.bankName ?? '—'} />
                     {listing.branchName ? <Row label="Branch" value={listing.branchName} /> : null}
-                    {listing.sourcePortal ? <Row label="Portal" value={listing.sourcePortal} /> : null}
+                    {portal ? <Row label="Portal" value={portal} /> : null}
 
                     {listing.verification?.status ? (
                       <>
@@ -240,25 +245,29 @@ function ListingDetailScreen() {
                       {listing.biddingPortalUrl ? (
                         <ActionButton label="Bid on the bank's portal ↗" onPress={() => void Linking.openURL(listing.biddingPortalUrl!)} />
                       ) : null}
-                      {listing.noticePdfUrl ? (
-                        <ActionButton label="Bank notice PDF" onPress={() => void Linking.openURL(listing.noticePdfUrl!)} secondary />
-                      ) : null}
-                      <ActionButton
-                        label={isCompared ? 'Remove from compare' : compareIds.length >= MAX_COMPARE ? 'Compare full (remove one first)' : 'Add to compare'}
-                        onPress={() => {
-                          if (!isCompared && compareIds.length >= MAX_COMPARE) return;
-                          toggleCompare(listing.id);
-                        }}
-                        secondary
-                      />
-                      <ActionButton
-                        label="Talk to an advisor"
-                        onPress={() => {
-                          if (!user) router.push('/auth/sign-in');
-                          else router.push({ pathname: '/advisor/[id]', params: { id: listing.id } });
-                        }}
-                        secondary
-                      />
+                      <View style={styles.iconRow}>
+                        {listing.noticePdfUrl ? (
+                          <IconAction
+                            icon="document-text-outline"
+                            label="Bank notice PDF"
+                            onPress={() => void Linking.openURL(listing.noticePdfUrl!)}
+                          />
+                        ) : null}
+                        <IconAction
+                          icon={isCompared ? 'checkmark-circle-outline' : 'git-compare-outline'}
+                          label={isCompared ? 'Remove from compare' : compareFull ? 'Compare full' : 'Add to compare'}
+                          disabled={compareFull}
+                          onPress={() => toggleCompare(listing.id)}
+                        />
+                        <IconAction
+                          icon="chatbubbles-outline"
+                          label="Talk to an advisor"
+                          onPress={() => {
+                            if (!user) router.push('/auth/sign-in');
+                            else router.push({ pathname: '/advisor/[id]', params: { id: listing.id } });
+                          }}
+                        />
+                      </View>
                     </View>
                   </>
                 ) : null}
@@ -322,15 +331,37 @@ function Row({ label, value, accent = false }: { label: string; value: string; a
   );
 }
 
-function ActionButton({ label, onPress, secondary = false }: { label: string; onPress(): void; secondary?: boolean }) {
+function ActionButton({ label, onPress }: { label: string; onPress(): void }) {
   const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]} accessibilityRole="button">
+      <Text style={styles.actionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** One of the equal-width secondary actions under the main button: icon over a short label. */
+function IconAction({ icon, label, onPress, disabled = false }: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress(): void;
+  disabled?: boolean;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.actionBtn, secondary && styles.actionBtnSecondary, pressed && styles.pressed]}
+      disabled={disabled}
+      style={({ pressed }) => [styles.iconAction, pressed && styles.pressed, disabled && styles.disabled]}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
     >
-      <Text style={[styles.actionText, secondary && styles.actionTextSecondary]}>{label}</Text>
+      <Ionicons name={icon} size={22} color={colors.accent} />
+      <ThemedText style={styles.iconActionText} numberOfLines={2}>
+        {label}
+      </ThemedText>
     </Pressable>
   );
 }
@@ -361,9 +392,19 @@ const makeStyles = (c: ThemeColors) =>
     desc: { fontSize: 14, fontFamily: fonts.sans, lineHeight: 21 },
     actions: { gap: 10, marginTop: 24 },
     actionBtn: { backgroundColor: c.accent, borderRadius: 26, height: 52, alignItems: 'center', justifyContent: 'center' },
-    actionBtnSecondary: { backgroundColor: c.surfaceSunken },
     actionText: { color: c.onAccent, fontSize: 15, fontFamily: fonts.sansSemi },
-    actionTextSecondary: { color: c.text },
+    iconRow: { flexDirection: 'row', gap: 10 },
+    iconAction: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 12,
+      paddingHorizontal: 6,
+      borderRadius: 16,
+      backgroundColor: c.surfaceSunken,
+    },
+    iconActionText: { fontSize: 12, lineHeight: 16, fontFamily: fonts.sansMedium, textAlign: 'center' },
+    disabled: { opacity: 0.5 },
     pressed: { transform: [{ scale: 0.98 }] },
     compareBar: {
       position: 'absolute',

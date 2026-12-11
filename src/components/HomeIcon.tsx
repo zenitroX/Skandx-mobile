@@ -1,6 +1,6 @@
 // Home icon taken from the app's Android vector drawable (a 20 x 20 viewport). Drawn with Skia,
 // which the app already uses, so it needs no extra native module. The path is scaled to `size`
-// and filled with `color`, so the tab bar can tint it for the active and inactive states.
+// and tinted with `color`: filled for the active tab, a rounded outline of the same shape otherwise.
 import { Canvas, Group, Path, Skia } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 
@@ -11,17 +11,20 @@ const HOME_PATH =
 interface HomeIconProps {
   size?: number;
   color: string;
+  /** Filled (active tab) or outlined (inactive). */
+  filled?: boolean;
 }
 
-/** The home icon filled with `color`, at `size` px square. */
-export function HomeIcon({ size = 22, color }: HomeIconProps) {
+/** The home icon in `color`, at `size` px square. */
+export function HomeIcon({ size = 22, color, filled = true }: HomeIconProps) {
   // Parsed once per mount: the SVG path string never changes.
   const path = useMemo(() => Skia.Path.MakeFromSVGString(HOME_PATH), []);
   if (!path) return null;
   return (
     <Canvas style={{ width: size, height: size }}>
       <Group transform={[{ scale: size / VIEWPORT }]}>
-        <Path path={path} color={color} style="fill" />
+        {/* strokeWidth is in viewport units: 1.5 of 20 is about 1.6 px at 22 px. */}
+        <Path path={path} color={color} style={filled ? 'fill' : 'stroke'} strokeWidth={1.5} strokeJoin="round" />
       </Group>
     </Canvas>
   );

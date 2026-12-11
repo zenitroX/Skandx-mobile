@@ -1,20 +1,17 @@
-// Floating, frosted bottom tab bar. The glass shell sits on a real blur where expo-blur can do one
-// (iOS, Android 12+) and on a near-solid surface elsewhere. The accent pill springs between tabs
+// Floating bottom tab bar on a near-opaque surface with a soft shadow, so cards and text never
+// show through it. The accent pill springs between tabs
 // (TabIndicator), the active icon grows slightly, and each tap gives a light haptic.
 import { Ionicons } from '@expo/vector-icons';
-import { Canvas, Fill, LinearGradient, vec } from '@shopify/react-native-skia';
-import { BlurView } from 'expo-blur';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CAN_BLUR } from '@/lib/blur';
 import { flags } from '@/lib/flags';
 import { lightTap } from '@/lib/haptics';
 import { fonts } from '@/lib/typography';
-import { useTheme, useThemeColorStyle, type ThemeColorMap } from '@/theme';
+import { useTheme } from '@/theme';
 import { HomeIcon } from './HomeIcon';
 import { TabIndicator } from './TabIndicator';
 
@@ -42,9 +39,6 @@ const ICONS: Record<string, [IconName, IconName]> = {
   profile: ['person', 'person-outline'],
 };
 
-const SHELL: ThemeColorMap = { backgroundColor: 'glass' };
-const SOLID_SHELL: ThemeColorMap = { backgroundColor: 'surface' };
-
 /** Turns a #RRGGBB theme colour into an rgba() string with the given opacity. */
 function withAlpha(hex: string, alpha: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -53,45 +47,19 @@ function withAlpha(hex: string, alpha: number): string {
 
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { name, colors } = useTheme();
-  const dark = name === 'dark';
-  const shell = useThemeColorStyle(CAN_BLUR ? SHELL : SOLID_SHELL);
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const tabWidth = state.routes.length ? width / state.routes.length : 0;
-  // Edge: a hairline, white on light and a faint light line on dark. Built from tokens, since the theme has no border colour.
-  const hairline = dark ? withAlpha(colors.text, 0.12) : withAlpha(colors.surface, 0.6);
 
   return (
     <Animated.View
       style={[
         styles.bar,
-        { bottom: insets.bottom + GAP },
-        shell,
-        CAN_BLUR ? null : { backgroundColor: withAlpha(colors.surface, 0.92) },
+        { bottom: insets.bottom + GAP, backgroundColor: withAlpha(colors.surface, 0.98), shadowColor: colors.shadow },
       ]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
-      {/* Clipped layers share the bar's rounded corners. */}
-      <View style={[StyleSheet.absoluteFill, styles.clip]} pointerEvents="none">
-        {CAN_BLUR && (
-          <BlurView
-            intensity={70}
-            tint={dark ? 'dark' : 'light'}
-            blurMethod="dimezisBlurViewSdk31Plus"
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-        <Canvas style={StyleSheet.absoluteFill}>
-          <Fill>
-            <LinearGradient
-              start={vec(0, 0)}
-              end={vec(0, 28)}
-              colors={[withAlpha(colors.surface, dark ? 0.08 : 0.5), withAlpha(colors.surface, 0)]}
-            />
-          </Fill>
-        </Canvas>
-      </View>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.hairline, { borderColor: hairline }]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.hairline, { borderColor: colors.border }]} />
       <TabIndicator index={state.index} tabWidth={tabWidth} width={PILL_W} height={PILL_H} top={8} />
       <View style={styles.row}>
         {state.routes.map((route, i) => {
@@ -108,7 +76,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               key={route.key}
               label={label}
               icons={ICONS[route.name] ?? ['ellipse', 'ellipse-outline']}
-              renderIcon={route.name === 'index' ? (c) => <HomeIcon size={22} color={c} /> : undefined}
+              renderIcon={route.name === 'index' ? (c, f) => <HomeIcon size={22} color={c} filled={f} /> : undefined}
               focused={focused}
               onPress={onPress}
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
@@ -123,8 +91,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 interface TabButtonProps {
   label: string;
   icons: [IconName, IconName];
-  /** Custom icon for this tab; receives the tab's colour. Falls back to the Ionicons pair. */
-  renderIcon?: (color: string) => ReactNode;
+  /** Custom icon for this tab; receives the tab's colour and whether it is active. Falls back to the Ionicons pair. */
+  renderIcon?: (color: string, focused: boolean) => ReactNode;
   focused: boolean;
   onPress(): void;
   onLongPress(): void;
@@ -151,7 +119,7 @@ function TabButton({ label, icons, renderIcon, focused, onPress, onLongPress }: 
       accessibilityLabel={label}
     >
       <Animated.View style={[styles.icon, iconStyle]}>
-        {renderIcon ? renderIcon(color) : <Ionicons name={focused ? icons[0] : icons[1]} size={22} color={color} />}
+        {renderIcon ? renderIcon(color, focused) : <Ionicons name={focused ? icons[0] : icons[1]} size={22} color={color} />}
       </Animated.View>
       <Text style={[styles.label, { color }]} numberOfLines={1}>
         {label}
@@ -167,8 +135,11 @@ const styles = StyleSheet.create({
     right: SIDE,
     height: TAB_BAR_HEIGHT,
     borderRadius: RADIUS,
+    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
   },
-  clip: { borderRadius: RADIUS, overflow: 'hidden' },
   hairline: { borderWidth: 1, borderRadius: RADIUS },
   row: { flex: 1, flexDirection: 'row' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 8 },

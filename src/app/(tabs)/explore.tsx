@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SkeletonCard } from '@/components/SkeletonCard';
 import { useTabBarSpace } from '@/components/TabBar';
+import { titleCase } from '@/lib/format';
+import { isUnknownPlace } from '@/lib/listing';
 import { fonts } from '@/lib/typography';
 import type { TypeBucket } from '@/lib/types';
 import { useDistricts } from '@/services';
@@ -62,15 +64,16 @@ export default function ExploreScreen() {
             </ThemedText>
           </Pressable>
         ) : null}
-        {(districts ?? []).map((d) => (
+        {/* "Unknown" is the scraper's placeholder, not a place: those listings stay reachable through Search. */}
+        {(districts ?? []).filter((d) => !isUnknownPlace(d.district)).map((d) => (
           <Pressable
             key={d.district}
             onPress={() => router.navigate({ pathname: '/search', params: { district: d.district } })}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceSunken }]}
             accessibilityRole="button"
-            accessibilityLabel={`${d.district}, ${d.count} listings`}
+            accessibilityLabel={`${titleCase(d.district)}, ${d.count} listings`}
           >
-            <ThemedText style={styles.rowLabel}>{d.district}</ThemedText>
+            <ThemedText style={styles.rowLabel}>{titleCase(d.district)}</ThemedText>
             <ThemedText tone="textMuted" style={styles.rowCount}>
               {d.count}
             </ThemedText>

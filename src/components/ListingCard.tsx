@@ -2,6 +2,7 @@
 // (scale) and springs back; the first time a card appears it fades in and
 // rises a little. Its photo carries a shared transition tag so it grows into the detail gallery.
 // All motion runs in gesture worklets / animated styles on the UI thread.
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { memo, useEffect } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -12,11 +13,12 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { flags } from '@/lib/flags';
-import { countdownLabel, formatINRCompact, titleCase } from '@/lib/format';
+import { countdownLabel, countdownTone, formatINRCompact, titleCase, type CountdownTone } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import { photoTag, softSpring } from '@/lib/sharedTransition';
+import type { TypeBucket } from '@/lib/types';
 import { fonts } from '@/lib/typography';
-import { ThemedText, useTheme, useThemeColorStyle, type ThemeColorMap } from '@/theme';
+import { ThemedText, useTheme, useThemeColorStyle, type ColorToken, type ThemeColorMap } from '@/theme';
 import { LikeButton } from './LikeButton';
 import { PHOTO_BLURHASH } from './photoPlaceholder';
 
@@ -39,12 +41,27 @@ const entered = new Set<string>();
 const CARD_COLORS: ThemeColorMap = { backgroundColor: 'surface' };
 const TILT_DEG = 5;
 
+/** Matches the Explore type tiles. */
+const TYPE_ICONS: Record<TypeBucket, keyof typeof Ionicons.glyphMap> = {
+  residential: 'home-outline',
+  commercial: 'business-outline',
+  land: 'leaf-outline',
+  industrial: 'construct-outline',
+};
+
+const COUNTDOWN_PILL: Record<CountdownTone, { bg: ColorToken; fg: ColorToken }> = {
+  urgent: { bg: 'warningSoft', fg: 'warningText' },
+  upcoming: { bg: 'accentSoft', fg: 'accent' },
+  ended: { bg: 'surfaceSunken', fg: 'textFaint' },
+};
+
 function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact = false, index = 0 }: ListingCardProps) {
   const { colors, name } = useTheme();
   const reduced = useReducedMotion();
   const surface = useThemeColorStyle(CARD_COLORS);
   const tag = photoTag(scope, listing.id);
-  const photoHeight = compact ? 130 : 180;
+  // No real photos: a shorter placeholder, so cards without pictures take less room.
+  const photoHeight = listing.hasRealImages ? (compact ? 130 : 180) : compact ? 96 : 120;
 
   // Press depth and tilt.
   const pressed = useSharedValue(0);
@@ -110,7 +127,7 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
   };
 
   const countdown = countdownLabel(listing.auctionDate);
-  const ended = countdown === 'Ended';
+  const pill = COUNTDOWN_PILL[countdownTone(listing.auctionDate) ?? 'ended'];
   const drop = listing.priceDropPercentage != null && listing.priceDropPercentage > 0 ? Math.round(listing.priceDropPercentage) : null;
 
   return (
@@ -142,7 +159,7 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
                 accessible={false}
               />
             ) : (
-              <NoPhoto />
+              <NoPhoto bucket={listing.typeBucket} />
             )}
           </Animated.View>
           <View style={styles.badges} pointerEvents="none">
@@ -154,6 +171,7 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
             liked={liked}
             onChange={(next) => onLikeChange(listing, next)}
             blocks={tap}
+            tone="card"
             style={styles.like}
           />
         </View>
@@ -173,9 +191,11 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
               </ThemedText>
             )}
             {!!countdown && (
-              <ThemedText style={styles.countdown} tone={ended ? 'textFaint' : 'accent'}>
-                {countdown}
-              </ThemedText>
+              <View style={[styles.pill, { backgroundColor: colors[pill.bg] }]}>
+                <ThemedText style={styles.pillText} tone={pill.fg}>
+                  {countdown}
+                </ThemedText>
+              </View>
             )}
           </View>
         </View>
@@ -184,13 +204,17 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
   );
 }
 
-/** Shown when the bank has not released photos; clearly not a picture of the property. */
-function NoPhoto() {
+/** Shown when the bank has not released photos: the category icon, clearly not a picture of the property. */
+function NoPhoto({ bucket }: { bucket: TypeBucket }) {
+  const { colors } = useTheme();
   return (
-    <View style={styles.noPhoto}>
-      <ThemedText style={styles.noPhotoText} tone="textFaint">
-        No photos yet
-      </ThemedText>
+    <View style={[styles.noPhoto, { backgroundColor: colors.accentSoft }]}>
+      <Ionicons name={TYPE_ICONS[bucket]} size={28} color={colors.accent} />
+      <View style={[styles.pending, { backgroundColor: colors.surface }]}>
+        <ThemedText style={styles.pendingText} tone="textMuted">
+          Photos pending
+        </ThemedText>
+      </View>
     </View>
   );
 }
@@ -211,10 +235,12 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
   title: { fontSize: 15, fontFamily: fonts.sansSemi },
   location: { fontSize: 12.5, fontFamily: fonts.sans, marginTop: 3 },
-  footer: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   price: { fontSize: 17, fontFamily: fonts.sansBold },
   drop: { fontSize: 12, fontFamily: fonts.sansSemi },
-  countdown: { fontSize: 12, fontFamily: fonts.sansMedium, marginLeft: 'auto' },
-  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  noPhotoText: { fontSize: 12, fontFamily: fonts.sansMedium },
+  pill: { marginLeft: 'auto', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  pillText: { fontSize: 11.5, fontFamily: fonts.sansSemi },
+  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  pending: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  pendingText: { fontSize: 11, fontFamily: fonts.sansSemi },
 });
