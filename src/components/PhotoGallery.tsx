@@ -2,13 +2,14 @@
 // carries the card's shared tag, so it grows out of the card on open and back into it on close.
 // (Drag-down-to-close lives on the detail screen, so it also works below the photos.)
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { flags } from '@/lib/flags';
 import { softSpring } from '@/lib/sharedTransition';
 import { useTheme } from '@/theme';
+import { PhotoViewer } from './PhotoViewer';
 import { PHOTO_BLURHASH } from './photoPlaceholder';
 
 export interface PhotoGalleryProps {
@@ -24,16 +25,20 @@ export function PhotoGallery({ images, tag, height, topInset = 0 }: PhotoGallery
   const { width } = useWindowDimensions();
   const { colors, name } = useTheme();
   const [page, setPage] = useState(0);
+  const [viewerAt, setViewerAt] = useState<number | null>(null);
+  const listRef = useRef<FlatList<string>>(null);
   const pages = images.length > 0 ? images : [''];
   const shared = flags.photoTransition && !!tag;
 
   return (
     <View style={{ height }}>
       <FlatList
+        ref={listRef}
         data={pages}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         keyExtractor={(uri, i) => `${i}:${uri}`}
         onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
         renderItem={({ item: uri, index }) => (
@@ -43,16 +48,24 @@ export function PhotoGallery({ images, tag, height, topInset = 0 }: PhotoGallery
             sharedTransitionStyle={shared && index === 0 ? softSpring : undefined}
           >
             {uri ? (
-              <Image
-                source={{ uri }}
+              // Tap opens the full-screen viewer; a swipe still pages the gallery.
+              <Pressable
                 style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                placeholder={{ blurhash: PHOTO_BLURHASH[name] }}
-                // The first photo is already in the memory cache from the card: no fade.
-                transition={index === 0 ? 0 : 200}
-                cachePolicy="memory-disk"
-                accessible={false}
-              />
+                onPress={() => setViewerAt(index)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`Photo ${index + 1} of ${images.length}. Tap to view full screen`}
+              >
+                <Image
+                  source={{ uri }}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  placeholder={{ blurhash: PHOTO_BLURHASH[name] }}
+                  // The first photo is already in the memory cache from the card: no fade.
+                  transition={index === 0 ? 0 : 200}
+                  cachePolicy="memory-disk"
+                  accessible={false}
+                />
+              </Pressable>
             ) : (
               <View style={styles.noPhoto}>
                 <Animated.Text style={[styles.noPhotoText, { color: colors.textFaint }]}>
@@ -64,6 +77,18 @@ export function PhotoGallery({ images, tag, height, topInset = 0 }: PhotoGallery
         )}
       />
       {flags.photoTransition ? <View style={[styles.grabber, { top: topInset + 4 }]} pointerEvents="none" /> : null}
+      {viewerAt !== null ? (
+        <PhotoViewer
+          images={images}
+          index={viewerAt}
+          onClose={(p) => {
+            // The gallery follows the photo the viewer closed on.
+            setViewerAt(null);
+            setPage(p);
+            listRef.current?.scrollToIndex({ index: p, animated: false });
+          }}
+        />
+      ) : null}
       {pages.length > 1 ? (
         <View style={styles.dots} pointerEvents="none">
           {pages.map((uri, i) => (

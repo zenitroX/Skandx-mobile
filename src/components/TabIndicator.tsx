@@ -25,7 +25,7 @@ export function TabIndicator({ index, tabWidth, width, height, top }: TabIndicat
 
   useEffect(() => {
     const to = index * tabWidth;
-    x.value = flags.tabMotion ? withSpring(to, { damping: 18, stiffness: 220, mass: 0.7 }) : to;
+    x.value = flags.tabMotion ? withSpring(to, { damping: 18, stiffness: 180 }) : to;
   }, [index, tabWidth, x]);
 
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

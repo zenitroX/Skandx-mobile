@@ -10,9 +10,6 @@ import { SharedTransition, SharedTransitionBoundary } from 'react-native-reanima
 
 import { flags, type FlagName } from './flags';
 
-/** Tag for the SKANDX wordmark: intro centre -> home header. */
-export const LOGO_TAG = 'skandx-logo';
-
 /**
  * Tag for a listing photo. Scoped by screen so switching tabs never pairs the same listing's
  * photo on two tabs (tab switches also flip boundaries).
@@ -21,7 +18,7 @@ export function photoTag(scope: string, listingId: string): string {
   return `photo:${scope}:${listingId}`;
 }
 
-/** Soft spring used by both the photo and the logo transitions. */
+/** Soft spring used by the photo transitions. */
 export const softSpring = SharedTransition.springify(450).dampingRatio(0.86);
 
 /**

@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActiveFilterChips } from '@/components/ActiveFilterChips';
 import { FilterModal } from '@/components/FilterModal';
 import { FilterSheet } from '@/components/FilterSheet';
 import { ListingFeed } from '@/components/ListingFeed';
@@ -64,13 +65,20 @@ function SearchScreen() {
   const searching = list.isFetching && !isFetchingNextPage;
   const count = activeCount(applied);
   const total = list.data?.total ?? null;
+  // The results lag the chips during the debounce and while a query loads (the old list is kept
+  // on screen). Show "Updating" instead of a count that belongs to the previous filters.
+  const stale = applied !== liveFilters || q !== query || !!list.isPlaceholderData;
 
   const openFilters = () => (flags.filterSheet ? setSheetOpen(true) : setModalOpen(true));
 
   const header = (
     <View>
       <StaleNotice source={list.data?.source} />
-      {total != null ? (
+      {stale ? (
+        <ThemedText tone="textMuted" style={styles.count}>
+          Updating results…
+        </ThemedText>
+      ) : total != null ? (
         <ThemedText tone="textMuted" style={styles.count}>
           {total} {total === 1 ? 'listing' : 'listings'}
         </ThemedText>
@@ -110,6 +118,8 @@ function SearchScreen() {
           ) : null}
         </Pressable>
       </View>
+
+      <ActiveFilterChips filters={applied} onChange={setApplied} />
 
       <View style={styles.flex}>
         <ListingFeed

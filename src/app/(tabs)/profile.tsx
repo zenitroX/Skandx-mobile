@@ -1,33 +1,38 @@
-// Profile screen: account details, watchlist, recently viewed, my requests.
+// Profile screen: account details, saved properties (as listing cards), and my advisor requests.
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useTabBarSpace } from '@/components/TabBar';
+import { Snackbar } from '@/components/Snackbar';
+import { ListingCard } from '@/components/ListingCard';
+import { openListing } from '@/components/ListingFeed';
 import { flags } from '@/lib/flags';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
-import { formatDate, formatINRCompact, titleCase } from '@/lib/format';
+import { formatDate, titleCase } from '@/lib/format';
 import { parseIndianMobile } from '@/lib/phone';
 import { locationFailureMessage, PLACE_MAX } from '@/lib/place';
 import {
-  useAuctionsByIds, useMyLeads, useRecentlyViewedIds,
+  useAuctionsByIds, useMyLeads,
   useToggleSaved, useWatchlistIds,
 } from '@/hooks/queries';
 import { CURRENT_PLACE_SUPPORTED, useCurrentPlace } from '@/hooks/useCurrentPlace';
 import type { ProfileMetadata } from '@/providers/AuthProvider';
 import { useAuth } from '@/providers/AuthProvider';
 
-type Tab = 'watchlist' | 'recent' | 'requests';
+type Tab = 'watchlist' | 'requests';
 
 export default function ProfileScreen() {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
   const { user, profile, updateProfile, signOut, initializing } = useAuth();
   const [tab, setTab] = useState<Tab>('watchlist');
+  const space = useTabBarSpace();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile.full_name ?? '');
   const [phone, setPhone] = useState(profile.phone ?? '');
@@ -36,6 +41,10 @@ export default function ProfileScreen() {
   const { detect, detecting } = useCurrentPlace();
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  // The last unsave from Saved, kept so the snackbar can undo it.
+  const [removed, setRemoved] = useState<{ id: string; title: string; at: number } | null>(null);
+  const toggleSaved = useToggleSaved();
+  const dismissRemoved = useCallback(() => setRemoved(null), []);
 
   if (initializing) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
 
@@ -88,7 +97,7 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
         {flags.themeToggle ? <ThemeToggle style={styles.themeToggle} /> : null}
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space }}>
         {/* Account section */}
         <View style={styles.accountCard}>
           <View style={styles.accountHeader}>
@@ -108,7 +117,8 @@ export default function ProfileScreen() {
               {profileError && <Text style={styles.formError}>{profileError}</Text>}
               <TextInput style={styles.input} placeholder="Full name" value={name} onChangeText={setName} />
               <TextInput style={styles.input} placeholder="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={18} />
-              <TextInput style={styles.input} placeholder="Preferred location (city or district)" value={city} onChangeText={setCity} autoCapitalize="words" maxLength={PLACE_MAX} />
+              <Text style={styles.fieldLabel}>Preferred districts</Text>
+              <TextInput style={styles.input} placeholder="City or district" value={city} onChangeText={setCity} autoCapitalize="words" maxLength={PLACE_MAX} />
               {CURRENT_PLACE_SUPPORTED && (
                 <TouchableOpacity style={styles.locateBtn} onPress={fillCurrentLocation} disabled={detecting} accessibilityRole="button">
                   {detecting
@@ -136,17 +146,16 @@ export default function ProfileScreen() {
 
         {/* Tab bar */}
         <View style={styles.tabBar}>
-          {(['watchlist', 'recent', 'requests'] as Tab[]).map((t) => (
+          {(['watchlist', 'requests'] as Tab[]).map((t) => (
             <TouchableOpacity key={t} style={[styles.tabBtn, tab === t && styles.tabBtnActive]} onPress={() => setTab(t)}>
               <Text style={[styles.tabLabel, tab === t && styles.tabLabelActive]}>
-                {t === 'watchlist' ? 'Saved' : t === 'recent' ? 'Recent' : 'Requests'}
+                {t === 'watchlist' ? 'Saved' : 'Requests'}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {tab === 'watchlist' && <WatchlistTab />}
-        {tab === 'recent' && <RecentTab />}
+        {tab === 'watchlist' && <WatchlistTab onRemoved={(item) => setRemoved({ ...item, at: Date.now() })} />}
         {tab === 'requests' && <RequestsTab />}
 
         <TouchableOpacity style={styles.aboutBtn} onPress={() => router.push('/about')}>
@@ -157,55 +166,58 @@ export default function ProfileScreen() {
           <Text style={styles.signOutText}>Sign out</Text>
         </TouchableOpacity>
       </ScrollView>
+      {removed ? (
+        <Snackbar
+          key={removed.at}
+          message={`Removed "${removed.title}" from saved`}
+          actionLabel="Undo"
+          onAction={() => {
+            toggleSaved.mutate({ propertyId: removed.id, save: true });
+            setRemoved(null);
+          }}
+          onDismiss={dismissRemoved}
+          bottom={space + 8}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
 
-function WatchlistTab() {
+function WatchlistTab({ onRemoved }: { onRemoved(item: { id: string; title: string }): void }) {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
   const { data: ids, isLoading } = useWatchlistIds();
   const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
   const toggleSaved = useToggleSaved();
 
+  // Unsaving happens at once; the snackbar in ProfileScreen offers to undo it.
+  const remove = (item: { id: string; title: string }) => {
+    toggleSaved.mutate({ propertyId: item.id, save: false });
+    onRemoved(item);
+  };
+
   if (isLoading || loadingListings) return <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />;
   if (!ids?.length) return <Text style={styles.emptyTab}>No saved properties yet.</Text>;
 
-  return (
-    <View>
-      {(listings ?? []).map((l) => (
-        <TouchableOpacity key={l.id} style={styles.listRow} onPress={() => router.push({ pathname: '/listing/[id]', params: { id: l.routeKey } })}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.listRowTitle} numberOfLines={1}>{l.title}</Text>
-            <Text style={styles.listRowSub}>{l.locationLine || '—'}  ·  {formatINRCompact(l.reservePrice)}</Text>
-          </View>
-          <TouchableOpacity onPress={() => toggleSaved.mutate({ propertyId: l.id, save: false })}>
-            <Text style={styles.removeText}>✕</Text>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
-
-function RecentTab() {
-  const colors = useLegacyColors();
-  const styles = useLegacyStyles(makeStyles);
-  const { data: ids, isLoading } = useRecentlyViewedIds();
-  const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
-
-  if (isLoading || loadingListings) return <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />;
-  if (!ids?.length) return <Text style={styles.emptyTab}>No recently viewed properties.</Text>;
+  // Filtered by the current ids, so an unsaved card leaves at once rather than after the refetch.
+  const savedIds = new Set(ids);
+  const saved = (listings ?? []).filter((l) => savedIds.has(l.id));
 
   return (
     <View>
-      {(listings ?? []).map((l) => (
-        <TouchableOpacity key={l.id} style={styles.listRow} onPress={() => router.push({ pathname: '/listing/[id]', params: { id: l.routeKey } })}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.listRowTitle} numberOfLines={1}>{l.title}</Text>
-            <Text style={styles.listRowSub}>{l.locationLine || '—'}  ·  {formatINRCompact(l.reservePrice)}</Text>
-          </View>
-        </TouchableOpacity>
+      {saved.map((l, i) => (
+        <ListingCard
+          key={l.id}
+          listing={l}
+          scope="profile"
+          index={i}
+          liked
+          onPress={openListing}
+          onLikeChange={(listing, next) => {
+            // The heart on a saved card is an unsave; it gets the same undo as before.
+            if (!next) remove({ id: listing.id, title: listing.title });
+          }}
+        />
       ))}
     </View>
   );
@@ -266,16 +278,13 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   locateBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 },
   locateText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   input: { backgroundColor: colors.background, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: -4 },
   tabBar: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 8, backgroundColor: colors.surface, borderRadius: 10, padding: 4 },
   tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
   tabBtnActive: { backgroundColor: colors.background, shadowColor: colors.shadow, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },
   tabLabel: { fontSize: 13, color: colors.textSecondary },
   tabLabelActive: { color: colors.primary, fontWeight: '700' },
   emptyTab: { textAlign: 'center', color: colors.textSecondary, marginTop: 40 },
-  listRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, gap: 10 },
-  listRowTitle: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  listRowSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  removeText: { color: colors.error, fontSize: 18, paddingHorizontal: 8 },
   leadCard: { marginHorizontal: 16, marginBottom: 10, backgroundColor: colors.surface, borderRadius: 10, padding: 14 },
   leadTitle: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 4 },
   leadType: { fontSize: 12, color: colors.textSecondary, marginBottom: 8 },

@@ -1,5 +1,5 @@
 // Root layout: providers (gestures, theme, data, auth), the root stack, and the launch sequence
-// that shows the intro over the home screen (so the home header is mounted to receive the logo).
+// (hides the splash and opens the welcome screen for a new user).
 import '@/lib/polyfills';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
@@ -15,14 +15,12 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { flags } from '@/lib/flags';
-import { loadIntroSeen, useIntroSeen } from '@/lib/introState';
 import { loadOnboarded, useOnboarded } from '@/lib/onboarding';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { CompareProvider } from '@/providers/CompareProvider';
 import { ThemeProvider, useTheme } from '@/theme';
 
-// Keep the native splash (same navy as the intro) until the first screen is ready.
+// Keep the native splash until the first screen is ready.
 // Called at module scope, not awaited, as the expo-splash-screen docs require.
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 200, fade: true });
@@ -42,15 +40,13 @@ export default function RootLayout() {
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Newsreader_600SemiBold,
   });
   const onboarded = useOnboarded();
-  const introSeen = useIntroSeen();
   useEffect(() => {
     void loadOnboarded();
-    void loadIntroSeen();
   }, []);
 
   // Wait for fonts so headings never flash in the system face. On a font error, render with the fallback.
   if (!fontsLoaded && !fontError) return null;
-  if (onboarded === null || introSeen === null) return null;
+  if (onboarded === null) return null;
 
   return (
     <GestureHandlerRootView style={styles.flex}>
@@ -60,7 +56,7 @@ export default function RootLayout() {
             <AuthProvider>
               <CompareProvider>
                 <RootStack />
-                <LaunchSequence onboarded={onboarded} introSeen={introSeen} />
+                <LaunchSequence onboarded={onboarded} />
               </CompareProvider>
             </AuthProvider>
           </QueryClientProvider>
@@ -84,11 +80,6 @@ function RootStack() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        {/* Pushed over the tabs at launch with no animation; it switches itself to a fade to leave. */}
-        <Stack.Screen
-          name="intro"
-          options={{ headerShown: false, gestureEnabled: false, animation: 'none', contentStyle: { backgroundColor: 'transparent' } }}
-        />
         {/* Transparent so dragging the detail down reveals the list it came from. */}
         <Stack.Screen
           name="listing/[id]"
@@ -115,15 +106,13 @@ function RootStack() {
 
 interface LaunchSequenceProps {
   onboarded: boolean;
-  introSeen: boolean;
 }
 
 /**
- * Runs once when the navigator is ready. A normal launch (at "/") shows the intro, full the first
- * time and short afterwards; the intro then opens the welcome screen if it has not been seen.
- * A deep link (for example the sign-in callback) skips the intro so it is not covered.
+ * Runs once when the navigator is ready. A normal launch (at "/") hides the splash and, for a new
+ * user, opens the welcome screen. A deep link (for example the sign-in callback) is left alone.
  */
-function LaunchSequence({ onboarded, introSeen }: LaunchSequenceProps) {
+function LaunchSequence({ onboarded }: LaunchSequenceProps) {
   const navReady = !!useRootNavigationState()?.key;
   const pathname = usePathname();
   const done = useRef(false);
@@ -131,15 +120,9 @@ function LaunchSequence({ onboarded, introSeen }: LaunchSequenceProps) {
   useEffect(() => {
     if (done.current || !navReady) return;
     done.current = true;
-    const atRoot = pathname === '/';
-    if (flags.intro && atRoot) {
-      // The intro hides the splash once its first frame is laid out.
-      router.push({ pathname: '/intro', params: { mode: introSeen ? 'short' : 'full' } });
-      return;
-    }
     SplashScreen.hide();
-    if (!onboarded && atRoot) router.push('/welcome');
-  }, [navReady, pathname, onboarded, introSeen]);
+    if (!onboarded && pathname === '/') router.push('/welcome');
+  }, [navReady, pathname, onboarded]);
 
   return null;
 }

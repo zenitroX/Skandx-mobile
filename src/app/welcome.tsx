@@ -40,7 +40,7 @@ export default function WelcomeScreen() {
 
   async function finish() {
     await markOnboarded();
-    // The welcome is opened on top of the tabs (by the intro or the launch sequence), so going
+    // The welcome is opened on top of the tabs (by the launch sequence), so going
     // back reveals them; replace is only for a stack where it is the first screen.
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/');

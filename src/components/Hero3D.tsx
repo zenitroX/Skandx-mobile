@@ -1,7 +1,7 @@
 /* eslint-disable react/no-unknown-property -- R3F elements take three.js object props (intensity, geometry, …). */
 // The home screen's one real 3D scene (flag: homeHero3D): a wireframe icosahedron with a faint
-// glass core, floating and turning slowly. It waits for the single GL slot (the intro holds it at
-// launch) and renders a flat placeholder until then; unmounting frees the context.
+// glass core, floating and turning slowly. It waits for the single GL slot and renders a flat
+// placeholder until then; unmounting frees the context.
 import { Canvas, useFrame } from '@react-three/fiber/native';
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';

@@ -1,7 +1,6 @@
 // Listing detail. Opens as a transparent screen over the list: the card photo grows into the
 // gallery (shared element), photos swipe sideways, and dragging down (on the photo, or anywhere
 // while scrolled to the top) shrinks the page and reveals the list until it closes.
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -14,6 +13,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { DetailHeader, HEADER_DISC } from '@/components/DetailHeader';
 import { EnquiryForm } from '@/components/EnquiryForm';
 import { LikeButton } from '@/components/LikeButton';
 import { PhotoGallery } from '@/components/PhotoGallery';
@@ -60,6 +60,8 @@ function ListingDetailScreen() {
   // ---- Drag down to close ----
   const dragY = useSharedValue(0);
   const atTop = useSharedValue(true);
+  // Page scroll offset, drives the header's fade into the titled glass bar.
+  const scrollY = useSharedValue(0);
   const closing = useRef(false);
   const close = useCallback(() => {
     if (closing.current) return;
@@ -115,7 +117,9 @@ function ListingDetailScreen() {
               bounces={false}
               scrollEventThrottle={16}
               onScroll={(e) => {
-                atTop.value = e.nativeEvent.contentOffset.y <= 0;
+                const y = e.nativeEvent.contentOffset.y;
+                atTop.value = y <= 0;
+                scrollY.value = Math.max(0, y);
               }}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
@@ -262,18 +266,24 @@ function ListingDetailScreen() {
             </ScrollView>
           </KeyboardAvoidingView>
 
-          {/* Floating controls over the photo. */}
-          <View style={[styles.topBar, { top: insets.top + 6 }]} pointerEvents="box-none">
-            <Pressable onPress={close} style={styles.roundBtn} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="chevron-down" size={22} color="#FFFFFF" />
-            </Pressable>
-            <View style={styles.topRight}>
-              {flags.share && listing ? <ShareButton listing={listing} /> : null}
-              {listing ? (
-                <LikeButton liked={likes.isLiked(listing.id)} onChange={(next) => likes.setLiked(listing.id, next)} />
-              ) : null}
-            </View>
-          </View>
+          {/* Header: transparent over the photo, then a titled glass bar once the page scrolls. */}
+          <DetailHeader
+            scrollY={scrollY}
+            title={listing?.title ?? ''}
+            onClose={close}
+            right={
+              <>
+                {flags.share && listing ? (
+                  <View style={HEADER_DISC}>
+                    <ShareButton listing={listing} />
+                  </View>
+                ) : null}
+                {listing ? (
+                  <LikeButton liked={likes.isLiked(listing.id)} onChange={(next) => likes.setLiked(listing.id, next)} />
+                ) : null}
+              </>
+            }
+          />
 
           {compareIds.length > 0 ? (
             <ThemedView bg="accentSoft" style={[styles.compareBar, { paddingBottom: insets.bottom + 12 }]}>
@@ -355,16 +365,6 @@ const makeStyles = (c: ThemeColors) =>
     actionText: { color: c.onAccent, fontSize: 15, fontFamily: fonts.sansSemi },
     actionTextSecondary: { color: c.text },
     pressed: { transform: [{ scale: 0.98 }] },
-    topBar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    topRight: { flexDirection: 'row', alignItems: 'center' },
-    roundBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(11,17,30,0.38)',
-    },
     compareBar: {
       position: 'absolute',
       left: 0,

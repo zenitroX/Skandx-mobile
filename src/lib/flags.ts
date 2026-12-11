@@ -1,12 +1,11 @@
 // Feature flags for motion and 3D. Each effect lives in its own component and checks its flag,
 // so turning a flag off (or deleting the component) leaves a plain, working screen behind.
 //
-// v1 ships: intro, tab motion, scroll motion, like burst, photo transition.
+// v1 ships: tab motion, scroll motion, like burst, photo transition.
 // The rest is built but off until it is decided.
 
 export type FlagName =
   // v1
-  | 'intro'
   | 'tabMotion'
   | 'scrollMotion'
   | 'likeBurst'
@@ -21,8 +20,6 @@ export type FlagName =
   | 'filterSheet';
 
 export const flags: Record<FlagName, boolean> = {
-  /** Intro screen: 3D X, scan-line reveal, logo hand-off to the home header. */
-  intro: true,
   /** Sliding tab indicator, icon scale, screen fade/slide, tab haptics. */
   tabMotion: true,
   /** Card entrance, card press depth, collapsing blurred header, skeleton shimmer. */

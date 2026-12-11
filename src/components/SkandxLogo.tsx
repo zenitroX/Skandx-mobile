@@ -1,72 +1,37 @@
-// The SKANDX wordmark: "SKAND" in the accent colour and an amber "X". Used in the home header and,
-// with animated parts, by the intro. The outer view can carry a shared transition tag so the
-// intro's logo flies into the header.
+// The SKANDX wordmark: "SKAND" in the accent colour and an amber "X". Used in the home header.
 import { useEffect } from 'react';
-import { StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
-  cancelAnimation, type AnimatedStyle, type SharedTransition,
+  cancelAnimation, type AnimatedStyle,
 } from 'react-native-reanimated';
 
 import { flags } from '@/lib/flags';
 import { fonts } from '@/lib/typography';
-import { palettes, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 
 export interface SkandxLogoProps {
   /** Font size of the wordmark. The header uses 26. */
   size?: number;
-  /** 'theme' follows light/dark; 'intro' always uses the dark palette (the intro is dark). */
-  palette?: 'theme' | 'intro';
-  /** Shared transition tag for the whole wordmark. */
-  sharedTransitionTag?: string;
-  sharedTransitionStyle?: SharedTransition;
-  /** Animated style for the "SKAND" letters (the intro reveals them). */
-  lettersStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
-  /** Animated style for the flat "X" (the intro fades it in after the 3D X). */
-  xStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
   /** Soft glow on the X now and then (also needs the logoGlow flag). */
   glow?: boolean;
-  /** Called with the X slot's layout (relative to the wordmark), to place the intro's 3D X on it. */
-  onXLayout?: (e: LayoutChangeEvent) => void;
   style?: StyleProp<AnimatedStyle<ViewStyle>>;
 }
 
-export function SkandxLogo({
-  size = 26,
-  palette = 'theme',
-  sharedTransitionTag,
-  sharedTransitionStyle,
-  lettersStyle,
-  xStyle,
-  glow = false,
-  onXLayout,
-  style,
-}: SkandxLogoProps) {
-  const theme = useTheme();
-  const colors = palette === 'intro' ? palettes.dark : theme.colors;
+export function SkandxLogo({ size = 26, glow = false, style }: SkandxLogoProps) {
+  const { colors } = useTheme();
   const textStyle = { fontFamily: fonts.serif, fontSize: size, lineHeight: size * 1.15, letterSpacing: -0.5 };
 
   return (
-    <Animated.View
-      // An explicit identity transform gives the shared transition matching keys on both ends.
-      style={[styles.row, { transform: [{ scale: 1 }] }, style]}
-      sharedTransitionTag={sharedTransitionTag}
-      sharedTransitionStyle={sharedTransitionTag ? sharedTransitionStyle : undefined}
-      accessibilityRole="header"
-      accessibilityLabel="SKANDX"
-    >
-      <Animated.View style={lettersStyle}>
-        <Text style={[textStyle, { color: colors.accent }]} accessible={false}>
-          SKAND
-        </Text>
-      </Animated.View>
-      <View onLayout={onXLayout}>
+    <Animated.View style={[styles.row, style]} accessibilityRole="header" accessibilityLabel="SKANDX">
+      <Text style={[textStyle, { color: colors.accent }]} accessible={false}>
+        SKAND
+      </Text>
+      <View>
         {glow && flags.logoGlow ? <XGlow size={size} color={colors.brandAmber} textStyle={textStyle} /> : null}
-        <Animated.View style={xStyle}>
-          <Text style={[textStyle, { color: colors.brandAmber }]} accessible={false}>
-            X
-          </Text>
-        </Animated.View>
+        <Text style={[textStyle, { color: colors.brandAmber }]} accessible={false}>
+          X
+        </Text>
       </View>
     </Animated.View>
   );

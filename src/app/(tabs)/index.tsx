@@ -1,4 +1,4 @@
-// Home: the collapsing SKANDX header (where the intro's logo lands), a search shortcut, type chips,
+// Home: the collapsing SKANDX header a search shortcut, type chips,
 // the optional 3D hero, and auctions closing soonest as an endless list of cards.
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -121,7 +121,7 @@ function HomeScreen() {
   );
 }
 
-export default withSharedBoundary(HomeScreen, ['photoTransition', 'intro']);
+export default withSharedBoundary(HomeScreen, 'photoTransition');
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

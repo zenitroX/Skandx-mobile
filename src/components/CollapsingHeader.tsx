@@ -1,6 +1,6 @@
 // Home header. As the list scrolls it shrinks, the subtitle fades, and a frosted blur fades in
 // behind it; pulling past the top (iOS) lifts the wordmark slightly. Driven by a scroll offset
-// shared value. The wordmark is the landing spot for the intro's logo transition.
+// shared value.
 import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,7 +8,6 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValu
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { flags } from '@/lib/flags';
-import { LOGO_TAG, softSpring } from '@/lib/sharedTransition';
 import { fonts } from '@/lib/typography';
 import { ThemedText, useTheme, useThemeColorStyle, type ThemeColorMap } from '@/theme';
 import { SkandxLogo } from './SkandxLogo';
@@ -61,12 +60,7 @@ export function CollapsingHeader({ scrollY, subtitle, right }: CollapsingHeaderP
       </Animated.View>
       <Animated.View style={[styles.row, { marginTop: insets.top + 12 }, row]}>
         <View style={styles.brand}>
-          <SkandxLogo
-            size={26}
-            sharedTransitionTag={flags.intro ? LOGO_TAG : undefined}
-            sharedTransitionStyle={softSpring}
-            glow
-          />
+          <SkandxLogo size={26} glow />
           {subtitle ? (
             <Animated.View style={sub}>
               <ThemedText style={styles.subtitle} tone="textMuted" numberOfLines={1}>
