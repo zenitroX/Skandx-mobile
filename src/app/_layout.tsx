@@ -97,6 +97,7 @@ function RootStack() {
         <Stack.Screen name="auth/sign-up" options={{ title: 'Create Account', headerShown: false }} />
         <Stack.Screen name="auth/forgot-password" options={{ title: 'Reset Password' }} />
         <Stack.Screen name="auth/callback" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="auth/reset-password" options={{ title: 'New Password', headerShown: false }} />
         <Stack.Screen name="advisor/[id]" options={{ title: 'Talk to an Advisor' }} />
         <Stack.Screen name="about" options={{ title: 'About SKANDX' }} />
       </Stack>
