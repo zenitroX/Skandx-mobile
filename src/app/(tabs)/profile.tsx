@@ -7,7 +7,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/colors';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { flags } from '@/lib/flags';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { formatDate, formatINRCompact, titleCase } from '@/lib/format';
 import { parseIndianMobile } from '@/lib/phone';
 import { locationFailureMessage, PLACE_MAX } from '@/lib/place';
@@ -22,6 +24,8 @@ import { useAuth } from '@/providers/AuthProvider';
 type Tab = 'watchlist' | 'recent' | 'requests';
 
 export default function ProfileScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { user, profile, updateProfile, signOut, initializing } = useAuth();
   const [tab, setTab] = useState<Tab>('watchlist');
   const [editing, setEditing] = useState(false);
@@ -38,6 +42,7 @@ export default function ProfileScreen() {
   if (!user) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
+        {flags.themeToggle ? <ThemeToggle style={styles.themeToggle} /> : null}
         <View style={styles.guestBox}>
           <Text style={styles.guestTitle}>Not signed in</Text>
           <Text style={styles.guestText}>Sign in to view your watchlist and advisor requests.</Text>
@@ -82,6 +87,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+        {flags.themeToggle ? <ThemeToggle style={styles.themeToggle} /> : null}
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         {/* Account section */}
         <View style={styles.accountCard}>
@@ -156,6 +162,8 @@ export default function ProfileScreen() {
 }
 
 function WatchlistTab() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { data: ids, isLoading } = useWatchlistIds();
   const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
   const toggleSaved = useToggleSaved();
@@ -166,7 +174,7 @@ function WatchlistTab() {
   return (
     <View>
       {(listings ?? []).map((l) => (
-        <TouchableOpacity key={l.id} style={styles.listRow} onPress={() => router.push({ pathname: '/property/[id]', params: { id: l.routeKey } })}>
+        <TouchableOpacity key={l.id} style={styles.listRow} onPress={() => router.push({ pathname: '/listing/[id]', params: { id: l.routeKey } })}>
           <View style={{ flex: 1 }}>
             <Text style={styles.listRowTitle} numberOfLines={1}>{l.title}</Text>
             <Text style={styles.listRowSub}>{l.locationLine || '—'}  ·  {formatINRCompact(l.reservePrice)}</Text>
@@ -181,6 +189,8 @@ function WatchlistTab() {
 }
 
 function RecentTab() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { data: ids, isLoading } = useRecentlyViewedIds();
   const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
 
@@ -190,7 +200,7 @@ function RecentTab() {
   return (
     <View>
       {(listings ?? []).map((l) => (
-        <TouchableOpacity key={l.id} style={styles.listRow} onPress={() => router.push({ pathname: '/property/[id]', params: { id: l.routeKey } })}>
+        <TouchableOpacity key={l.id} style={styles.listRow} onPress={() => router.push({ pathname: '/listing/[id]', params: { id: l.routeKey } })}>
           <View style={{ flex: 1 }}>
             <Text style={styles.listRowTitle} numberOfLines={1}>{l.title}</Text>
             <Text style={styles.listRowSub}>{l.locationLine || '—'}  ·  {formatINRCompact(l.reservePrice)}</Text>
@@ -202,6 +212,8 @@ function RecentTab() {
 }
 
 function RequestsTab() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { data: leads, isLoading } = useMyLeads();
 
   if (isLoading) return <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />;
@@ -232,8 +244,9 @@ function RequestsTab() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  themeToggle: { position: 'absolute', right: 16, top: 52, zIndex: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   guestBox: { flex: 1, padding: 32, alignItems: 'center', justifyContent: 'center' },
   guestTitle: { fontSize: 22, fontWeight: '700', color: colors.textPrimary, marginBottom: 10 },

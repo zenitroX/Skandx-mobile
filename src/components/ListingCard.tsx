@@ -1,86 +1,224 @@
+// A listing in a list. Pressing it tilts it toward the finger with perspective, presses it down
+// (scale and a smaller shadow) and springs back; the first time a card appears it fades in and
+// rises a little. Its photo carries a shared transition tag so it grows into the detail gallery.
+// All motion runs in gesture worklets / animated styles on the UI thread.
 import { Image } from 'expo-image';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { memo, useEffect } from 'react';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
-import { colors } from '@/lib/colors';
-import { countdownLabel, formatINRCompact } from '@/lib/format';
+import { flags } from '@/lib/flags';
+import { countdownLabel, formatINRCompact, titleCase } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
-import { PlaceholderImage } from './PlaceholderImage';
-import { TypeBadge } from './TypeBadge';
+import { photoTag, softSpring } from '@/lib/sharedTransition';
+import { fonts } from '@/lib/typography';
+import { ThemedText, useTheme, useThemeColorStyle, type ThemeColorMap } from '@/theme';
+import { LikeButton } from './LikeButton';
+import { PHOTO_BLURHASH } from './photoPlaceholder';
 
-interface Props {
+export interface ListingCardProps {
   listing: Listing;
-  onPress(): void;
+  /** Screen scope for the shared photo tag (e.g. 'home', 'search'); see photoTag(). */
+  scope: string;
+  onPress(listing: Listing, tag: string): void;
+  liked: boolean;
+  onLikeChange(listing: Listing, next: boolean): void;
+  /** Shorter photo, for dense lists. */
   compact?: boolean;
+  /** Position in the list; staggers the very first entrance slightly. */
+  index?: number;
 }
 
-export function ListingCard({ listing, onPress, compact = false }: Props) {
+// Cards that already played their entrance (per screen), so scrolling back up does not replay it.
+const entered = new Set<string>();
+
+const CARD_COLORS: ThemeColorMap = { backgroundColor: 'surface', shadowColor: 'shadow' };
+const TILT_DEG = 5;
+
+function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact = false, index = 0 }: ListingCardProps) {
+  const { colors, name } = useTheme();
+  const reduced = useReducedMotion();
+  const surface = useThemeColorStyle(CARD_COLORS);
+  const tag = photoTag(scope, listing.id);
+  const photoHeight = compact ? 130 : 180;
+
+  // Press depth and tilt.
+  const pressed = useSharedValue(0);
+  const tiltX = useSharedValue(0);
+  const tiltY = useSharedValue(0);
+  const width = useSharedValue(1);
+  const height = useSharedValue(1);
+
+  // Entrance: runs when a (possibly recycled) cell shows a listing for the first time.
+  const enterKey = `${scope}:${listing.id}`;
+  const appear = useSharedValue(entered.has(enterKey) || !flags.scrollMotion || reduced ? 1 : 0);
+  useEffect(() => {
+    if (entered.has(enterKey) || !flags.scrollMotion || reduced) {
+      appear.value = 1;
+      return;
+    }
+    entered.add(enterKey);
+    appear.value = 0;
+    appear.value = withDelay(Math.min(index, 4) * 60, withTiming(1, { duration: 420 }));
+  }, [enterKey, index, appear, reduced]);
+
+  const open = () => onPress(listing, tag);
+
+  const tap = useTapGesture({
+    maxDistance: 12,
+    onBegin: (e) => {
+      'worklet';
+      if (!flags.scrollMotion) return;
+      // Tilt toward the finger: top/bottom rotates X, left/right rotates Y.
+      tiltX.value = -((e.y / height.value) - 0.5) * 2 * TILT_DEG;
+      tiltY.value = ((e.x / width.value) - 0.5) * 2 * TILT_DEG;
+      // A short delay so a scroll that starts on the card never shows the press.
+      pressed.value = withDelay(50, withSpring(1, { damping: 18, stiffness: 320 }));
+    },
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(open);
+    },
+    onFinalize: () => {
+      'worklet';
+      pressed.value = withSpring(0, { damping: 13, stiffness: 200 });
+    },
+  });
+
+  const cardStyle = useAnimatedStyle(() => {
+    const p = pressed.value;
+    const a = appear.value;
+    return {
+      opacity: a,
+      shadowOpacity: 0.1 - 0.06 * p,
+      shadowRadius: 14 - 8 * p,
+      elevation: 5 - 3 * p,
+      transform: [
+        { perspective: 900 },
+        { translateY: (1 - a) * 18 },
+        { scale: 1 - 0.035 * p },
+        { rotateX: `${tiltX.value * p}deg` },
+        { rotateY: `${tiltY.value * p}deg` },
+      ],
+    };
+  });
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    width.value = e.nativeEvent.layout.width || 1;
+    height.value = e.nativeEvent.layout.height || 1;
+  };
+
   const countdown = countdownLabel(listing.auctionDate);
   const ended = countdown === 'Ended';
+  const drop = listing.priceDropPercentage != null && listing.priceDropPercentage > 0 ? Math.round(listing.priceDropPercentage) : null;
 
   return (
-    <TouchableOpacity onPress={onPress} style={styles.card} activeOpacity={0.85}>
-      {listing.hasRealImages ? (
-        <Image
-          source={{ uri: listing.images[0] }}
-          style={[styles.image, compact && styles.imageCompact]}
-          contentFit="cover"
-          recyclingKey={listing.id}
-        />
-      ) : (
-        <PlaceholderImage size={compact ? 'card' : 'card'} />
-      )}
-
-      <View style={styles.body}>
-        <View style={styles.row}>
-          <TypeBadge bucket={listing.typeBucket} />
-          {listing.possessionType && listing.possessionType !== 'UNKNOWN' && (
-            <Text style={styles.possession}>{listing.possessionType === 'PHYSICAL' ? 'Physical' : 'Symbolic'}</Text>
-          )}
+    <GestureDetector gesture={tap}>
+      <Animated.View
+        style={[styles.card, surface, cardStyle]}
+        onLayout={onLayout}
+        accessibilityRole="button"
+        accessibilityLabel={`${listing.title}, ${formatINRCompact(listing.reservePrice)}`}
+      >
+        <View style={[styles.photoClip, { height: photoHeight }]}>
+          {/* Keyed by listing so a recycled cell registers the new tag (Reanimated only re-registers on mount). */}
+          <Animated.View
+            key={listing.id}
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceSunken }]}
+            sharedTransitionTag={flags.photoTransition ? tag : undefined}
+            sharedTransitionStyle={flags.photoTransition ? softSpring : undefined}
+          >
+            {listing.hasRealImages ? (
+              <Image
+                source={{ uri: listing.images[0] }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                placeholder={{ blurhash: PHOTO_BLURHASH[name] }}
+                placeholderContentFit="cover"
+                transition={220}
+                cachePolicy="memory-disk"
+                recyclingKey={listing.id}
+                accessible={false}
+              />
+            ) : (
+              <NoPhoto />
+            )}
+          </Animated.View>
+          <View style={styles.badges} pointerEvents="none">
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{titleCase(listing.typeBucket)}</Text>
+            </View>
+          </View>
+          <LikeButton
+            liked={liked}
+            onChange={(next) => onLikeChange(listing, next)}
+            blocks={tap}
+            style={styles.like}
+          />
         </View>
 
-        <Text style={styles.title} numberOfLines={2}>{listing.title}</Text>
-        <Text style={styles.location} numberOfLines={1}>{listing.locationLine || '—'}</Text>
-
-        <View style={styles.footer}>
-          <Text style={styles.price}>{formatINRCompact(listing.reservePrice)}</Text>
-          {listing.priceDropPercentage != null && listing.priceDropPercentage > 0 && (
-            <Text style={styles.drop}>↓ {Math.round(listing.priceDropPercentage)}%</Text>
-          )}
-          {!!countdown && (
-            <Text style={[styles.countdown, ended && styles.countdownEnded]}>{countdown}</Text>
-          )}
+        <View style={styles.body}>
+          <ThemedText style={styles.title} numberOfLines={1}>
+            {listing.title}
+          </ThemedText>
+          <ThemedText style={styles.location} tone="textMuted" numberOfLines={1}>
+            {listing.locationLine || '—'}
+          </ThemedText>
+          <View style={styles.footer}>
+            <ThemedText style={styles.price}>{formatINRCompact(listing.reservePrice)}</ThemedText>
+            {drop != null && (
+              <ThemedText style={styles.drop} tone="warningText">
+                ↓ {drop}%
+              </ThemedText>
+            )}
+            {!!countdown && (
+              <ThemedText style={styles.countdown} tone={ended ? 'textFaint' : 'accent'}>
+                {countdown}
+              </ThemedText>
+            )}
+          </View>
         </View>
-
-        <Text style={styles.bank} numberOfLines={1}>{listing.bankName ?? '—'}</Text>
-      </View>
-    </TouchableOpacity>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
+/** Shown when the bank has not released photos; clearly not a picture of the property. */
+function NoPhoto() {
+  return (
+    <View style={styles.noPhoto}>
+      <ThemedText style={styles.noPhotoText} tone="textFaint">
+        No photos yet
+      </ThemedText>
+    </View>
+  );
+}
+
+export const ListingCard = memo(ListingCardBase);
+
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    marginHorizontal: 12,
-    marginVertical: 6,
-    overflow: 'hidden',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    marginHorizontal: 16,
+    marginVertical: 8,
+    borderRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
   },
-  image: { height: 160, width: '100%' },
-  imageCompact: { height: 120 },
-  body: { padding: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  possession: { fontSize: 11, color: colors.textSecondary, backgroundColor: colors.surface, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  title: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 2 },
-  location: { fontSize: 12, color: colors.textSecondary, marginBottom: 8 },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
-  price: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  drop: { fontSize: 12, fontWeight: '600', color: colors.warningText },
-  countdown: { fontSize: 12, color: colors.primary, marginLeft: 'auto' },
-  countdownEnded: { color: colors.textDisabled },
-  bank: { fontSize: 11, color: colors.textSecondary },
+  photoClip: { borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
+  badges: { position: 'absolute', left: 12, top: 12, flexDirection: 'row', gap: 6 },
+  badge: { backgroundColor: 'rgba(11,17,30,0.55)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  badgeText: { fontSize: 11, fontFamily: fonts.sansSemi, color: '#FFFFFF' },
+  like: { position: 'absolute', right: 4, top: 4 },
+  body: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
+  title: { fontSize: 15, fontFamily: fonts.sansSemi },
+  location: { fontSize: 12.5, fontFamily: fonts.sans, marginTop: 3 },
+  footer: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
+  price: { fontSize: 17, fontFamily: fonts.sansBold },
+  drop: { fontSize: 12, fontFamily: fonts.sansSemi },
+  countdown: { fontSize: 12, fontFamily: fonts.sansMedium, marginLeft: 'auto' },
+  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  noPhotoText: { fontSize: 12, fontFamily: fonts.sansMedium },
 });

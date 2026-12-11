@@ -1,25 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { titleCase } from '@/lib/format';
 import type { TypeBucket } from '@/lib/types';
 
-const BUCKET_COLOR: Record<TypeBucket, string> = {
-  residential: colors.residential,
-  commercial: colors.commercial,
-  land: colors.land,
-  industrial: colors.industrial,
-};
-
 export function TypeBadge({ bucket }: { bucket: TypeBucket }) {
+  const styles = useLegacyStyles(makeStyles);
+  const colors = useLegacyColors();
   return (
-    <View style={[styles.badge, { backgroundColor: BUCKET_COLOR[bucket] }]}>
+    <View style={[styles.badge, { backgroundColor: colors[bucket] }]}>
       <Text style={styles.text}>{titleCase(bucket)}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   badge: {
     borderRadius: 4,
     paddingHorizontal: 8,

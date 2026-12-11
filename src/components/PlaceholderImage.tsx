@@ -1,12 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/lib/colors';
+import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 
 /**
  * Shown when a listing has no real photos. Clearly labelled so buyers never
  * mistake it for an image of the actual property.
  */
 export function PlaceholderImage({ size = 'card' }: { size?: 'card' | 'full' }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={[styles.container, size === 'full' && styles.full]}>
       <Text style={styles.icon}>🏛</Text>
@@ -16,7 +17,7 @@ export function PlaceholderImage({ size = 'card' }: { size?: 'card' | 'full' }) 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   container: {
     backgroundColor: colors.surface,
     alignItems: 'center',

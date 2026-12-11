@@ -1,175 +1,25 @@
-// Listings screen: search, a filter sheet, and infinite scroll.
+// The existing full-screen filter modal (districts, budget presets, type, bank). Used by Search
+// while the new bottom FilterSheet is behind its flag. Moved here unchanged from the old
+// Listings tab, except that its colours now follow the theme.
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
-} from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ListingCard } from '@/components/ListingCard';
-import { StaleNotice } from '@/components/StaleNotice';
-import { colors } from '@/lib/colors';
-import { useAuctionList, useFacets } from '@/hooks/queries';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { BUDGETS, DISTRICTS_COLLAPSED, filtersFromRoute, TYPE_OPTIONS, type Filters } from '@/lib/searchFilters';
 import { fonts } from '@/lib/typography';
-import type { AuctionFilters, TypeBucket } from '@/lib/types';
 
-// Reserve budget presets in rupees. The API filters on reserve_price_inr.
-const LAKH = 100_000;
-const CRORE = 10_000_000;
-const BUDGETS: { label: string; min?: number; max?: number }[] = [
-  { label: 'Any budget' },
-  { label: 'Under ₹10 L', max: 10 * LAKH },
-  { label: '₹10 L – ₹25 L', min: 10 * LAKH, max: 25 * LAKH },
-  { label: '₹25 L – ₹50 L', min: 25 * LAKH, max: 50 * LAKH },
-  { label: '₹50 L – ₹1 Cr', min: 50 * LAKH, max: CRORE },
-  { label: '₹1 Cr – ₹3 Cr', min: CRORE, max: 3 * CRORE },
-  { label: 'Above ₹3 Cr', min: 3 * CRORE },
-];
-
-const TYPE_OPTIONS: { bucket: TypeBucket; label: string }[] = [
-  { bucket: 'residential', label: 'Residential' },
-  { bucket: 'commercial', label: 'Commercial' },
-  { bucket: 'land', label: 'Land / Plots' },
-  { bucket: 'industrial', label: 'Industrial' },
-];
-
-const DISTRICTS_COLLAPSED = 4;
-
-interface Filters {
-  districts: string[];
-  types: TypeBucket[];
-  banks: string[];
-  budget: number; // index into BUDGETS
-}
-
-function filtersFromRoute(district?: string, type?: TypeBucket): Filters {
-  return {
-    districts: district ? [district] : [],
-    types: type ? [type] : [],
-    banks: [],
-    budget: 0,
-  };
-}
-
-const activeCount = (f: Filters) => f.districts.length + f.types.length + f.banks.length + (f.budget > 0 ? 1 : 0);
-
-export default function ListingsScreen() {
-  const params = useLocalSearchParams<{ district?: string; type?: TypeBucket }>();
-  const [q, setQ] = useState('');
-  const [applied, setApplied] = useState<Filters>(() => filtersFromRoute(params.district, params.type));
-  const [filterVisible, setFilterVisible] = useState(false);
-
-  // A home-screen shortcut (district or type) replaces the applied filters. Done during render
-  // so there is no extra effect pass.
-  const routeKey = `${params.district ?? ''}|${params.type ?? ''}`;
-  const [seenRouteKey, setSeenRouteKey] = useState(routeKey);
-  if (routeKey !== seenRouteKey) {
-    setSeenRouteKey(routeKey);
-    setApplied(filtersFromRoute(params.district, params.type));
-  }
-
-  const budget = BUDGETS[applied.budget];
-  const filters: AuctionFilters = useMemo(
-    () => ({
-      q: q.trim() || undefined,
-      district: applied.districts.length ? applied.districts : undefined,
-      type: applied.types.length ? applied.types : undefined,
-      bank: applied.banks.length ? applied.banks : undefined,
-      min_price: budget.min,
-      max_price: budget.max,
-    }),
-    [q, applied, budget],
-  );
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error } = useAuctionList(filters);
-  const { data: facets } = useFacets();
-
-  const listings = data?.listings ?? [];
-  const source = data?.source ?? null;
-  const count = activeCount(applied);
-
-  const onEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.searchRow}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search district, bank, type…"
-            placeholderTextColor={colors.textTertiary}
-            value={q}
-            onChangeText={setQ}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-          />
-        </View>
-        <TouchableOpacity style={styles.filterBtn} onPress={() => setFilterVisible(true)} accessibilityLabel="Filters">
-          <Ionicons name="options-outline" size={20} color={colors.primary} />
-          {count > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{count}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {data?.total != null && (
-        <Text style={styles.count}>{data.total} {data.total === 1 ? 'listing' : 'listings'}</Text>
-      )}
-
-      <StaleNotice source={source} />
-
-      {isError && (
-        <Text style={styles.error}>{(error as any)?.message ?? 'Failed to load listings.'}</Text>
-      )}
-
-      <FlatList
-        data={listings}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <ListingCard
-            listing={item}
-            onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
-          />
-        )}
-        onEndReached={onEndReached}
-        onEndReachedThreshold={0.5}
-        ListEmptyComponent={
-          isLoading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} /> : (
-            <Text style={styles.empty}>No listings match your search.</Text>
-          )
-        }
-        ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={{ margin: 16 }} /> : undefined}
-        contentContainerStyle={{ paddingBottom: 24 }}
-      />
-
-      <FilterSheet
-        visible={filterVisible}
-        onClose={() => setFilterVisible(false)}
-        districts={facets?.districts ?? []}
-        banks={facets?.banks ?? []}
-        applied={applied}
-        onApply={(next) => {
-          setApplied(next);
-          setFilterVisible(false);
-        }}
-      />
-    </SafeAreaView>
-  );
-}
-
-function FilterSheet({ visible, onClose, districts, banks, applied, onApply }: {
+export interface FilterModalProps {
   visible: boolean;
   onClose(): void;
   districts: string[];
   banks: string[];
   applied: Filters;
   onApply(next: Filters): void;
-}) {
+}
+
+export function FilterModal({ visible, onClose, districts, banks, applied, onApply }: FilterModalProps) {
   // Mounted only while open, so the draft starts from the applied filters each time.
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -187,6 +37,8 @@ function FilterBody({ districts, banks, applied, onClose, onApply }: {
   onClose(): void;
   onApply(next: Filters): void;
 }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const [draft, setDraft] = useState<Filters>(applied);
   const [showAllDistricts, setShowAllDistricts] = useState(false);
 
@@ -286,6 +138,8 @@ function Checkbox({ label, checked, onPress, wide = false }: {
   onPress(): void;
   wide?: boolean;
 }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -301,50 +155,7 @@ function Checkbox({ label, checked, onPress, wide = false }: {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceHover,
-  },
-  searchInput: { flex: 1, fontSize: 14, color: colors.textPrimary, paddingVertical: 0 },
-  filterBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  badgeText: { color: colors.onPrimary, fontSize: 11, fontFamily: fonts.sansSemi },
-  count: { fontSize: 12, color: colors.textSecondary, marginHorizontal: 16, marginBottom: 4 },
-  empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 60 },
-  error: { color: colors.error, margin: 16, textAlign: 'center' },
-
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   sheet: { flex: 1, backgroundColor: colors.background },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
   sheetTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.textPrimary },
