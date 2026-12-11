@@ -31,6 +31,8 @@ export interface Listing {
   state: string | null;
   pincode: string | null;
   locationLine: string;
+  /** Published after back-office review: the website's "Verified" badge. */
+  verified: boolean;
   reservePrice: number | null;
   previousReservePrice: number | null;
   priceDropPercentage: number | null;
@@ -113,6 +115,28 @@ function httpUrls(value: unknown): string[] {
     .map((u) => u.trim());
 }
 
+const PLACE_PLACEHOLDER = /^(unknown|not available|n\/?a|nil|none|-+|—)$/i;
+
+/**
+ * Join place parts into one line, dropping blanks, placeholders such as "Unknown", and
+ * repeats. Parts may themselves hold commas ("Chennai, Tamil Nadu"), so this splits first:
+ * "Chennai, Chennai, Tamil Nadu" -> "Chennai, Tamil Nadu". Same rule as the website.
+ */
+export function cleanLocation(parts: (string | null | undefined)[]): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    for (const piece of (part ?? '').split(',')) {
+      const t = piece.trim();
+      const key = t.toLowerCase();
+      if (!t || PLACE_PLACEHOLDER.test(t) || seen.has(key)) continue;
+      seen.add(key);
+      out.push(t);
+    }
+  }
+  return out.join(', ');
+}
+
 function objectOrNull<T>(value: unknown): T | null {
   const parsed = parseJson(value);
   return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as T) : null;
@@ -128,9 +152,7 @@ export function mapListing(raw: ApiListing): Listing {
   const taluk = str(raw.taluk);
   const district = str(raw.district);
   const state = str(raw.state);
-  const locationLine = [locality, taluk && taluk !== locality ? taluk : null, district, state]
-    .filter(Boolean)
-    .join(', ');
+  const locationLine = cleanLocation([locality, taluk, district, state]);
 
   const boundaries = objectOrNull<Boundaries>(raw.boundaries);
   const hasBoundary = !!boundaries && ['north', 'south', 'east', 'west'].some((k) => str((boundaries as any)[k]));
@@ -159,6 +181,7 @@ export function mapListing(raw: ApiListing): Listing {
     state,
     pincode: str(raw.pincode),
     locationLine,
+    verified: (str(raw.publication_status) ?? str(raw.review_status)) === 'PUBLISHED',
     reservePrice: toNumber(raw.reserve_price_inr),
     previousReservePrice: toNumber(raw.previous_reserve_price_inr),
     priceDropPercentage: toNumber(raw.price_drop_percentage),

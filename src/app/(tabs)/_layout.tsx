@@ -1,52 +1,86 @@
-import { BlurView } from 'expo-blur';
-import { Tabs } from 'expo-router/tabs';
-import { StyleSheet, View } from 'react-native';
+import { PlatformPressable } from 'expo-router/react-navigation';
+import { Tabs, type BottomTabBarButtonProps } from 'expo-router/tabs';
+import { StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/lib/colors';
 import { fonts } from '@/lib/typography';
 
+// Compact floating pill, centred above the system navigation area.
+const BAR_HEIGHT = 56;
+const BAR_RADIUS = BAR_HEIGHT / 2;
+const BAR_MAX_WIDTH = 280;
+const ICON_SIZE = 22;
+const ITEM_INSET = 3;
+
+/**
+ * The default tab button uses a borderless ripple on Android, which spreads past the
+ * rounded bar. A bounded ripple stays inside the tab, which is itself a clipped pill.
+ */
+function TabButton(props: BottomTabBarButtonProps) {
+  return (
+    <PlatformPressable
+      {...props}
+      // The default tab padding is sized for a taller bar; centre the icon and label instead.
+      style={[props.style, styles.tabButton]}
+      android_ripple={{ borderless: false, color: colors.rippleOnDark }}
+    />
+  );
+}
+
 export default function TabLayout() {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const side = Math.max(32, (width - BAR_MAX_WIDTH) / 2);
+
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSecondary,
-        headerStyle: { backgroundColor: colors.background },
-        headerShadowVisible: false,
-        headerTintColor: colors.textPrimary,
-        // Floating, rounded tab bar with a frosted-glass background (DESIGN.md section 2.5).
-        tabBarBackground: () => (
-          <View style={StyleSheet.absoluteFill}>
-            <BlurView intensity={70} tint="light" style={StyleSheet.absoluteFill} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.72)' }]} />
-          </View>
-        ),
+        // On the deep navy bar: amber for the open tab, soft white for the others.
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.navInactive,
+        // Like the website, each tab draws its own logo or serif page title (and the
+        // status-bar inset) instead of a navigation title bar.
+        headerShown: false,
+        // Floating, rounded tab bar in the deep navy. The fill is opaque, so the shadow
+        // follows the rounded shape and nothing shows through behind it.
+        tabBarButton: (props) => <TabButton {...props} />,
         tabBarStyle: {
           position: 'absolute',
-          left: 16,
-          right: 16,
-          bottom: 16,
-          height: 64,
-          borderRadius: 24,
+          // The navigator's base style sets start/end: 0, and on iOS and Android start/end
+          // win over left/right, so set both or the bar stretches edge to edge.
+          start: side,
+          end: side,
+          left: side,
+          right: side,
+          // Sit above the home indicator / Android navigation buttons, not under them.
+          bottom: Math.max(insets.bottom, 12) + 4,
+          height: BAR_HEIGHT,
+          paddingTop: 0,
+          paddingBottom: 0,
+          borderRadius: BAR_RADIUS,
           borderTopWidth: 0,
-          backgroundColor: 'transparent',
-          overflow: 'hidden',
-          paddingBottom: 8,
+          backgroundColor: colors.brandDeep,
           shadowColor: colors.shadow,
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
+          shadowOpacity: 0.22,
+          shadowRadius: 14,
           shadowOffset: { width: 0, height: 6 },
           elevation: 8,
         },
-        tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.sansMedium },
+        tabBarItemStyle: {
+          margin: ITEM_INSET,
+          borderRadius: BAR_RADIUS - ITEM_INSET,
+          overflow: 'hidden',
+        },
+        tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.sansMedium, marginTop: 1 },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color as string} />
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={ICON_SIZE} color={color as string} />
           ),
         }}
       />
@@ -54,8 +88,8 @@ export default function TabLayout() {
         name="listings"
         options={{
           title: 'Listings',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons name={focused ? 'search' : 'search-outline'} size={size} color={color as string} />
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'search' : 'search-outline'} size={ICON_SIZE} color={color as string} />
           ),
         }}
       />
@@ -63,11 +97,15 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color as string} />
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={ICON_SIZE} color={color as string} />
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabButton: { justifyContent: 'center', paddingVertical: 0 },
+});

@@ -58,6 +58,7 @@ export default function RootLayout() {
               <Stack.Screen name="compare" options={{ title: 'Compare Properties', presentation: 'modal' }} />
               <Stack.Screen name="auth/sign-in" options={{ title: 'Sign In', headerShown: false }} />
               <Stack.Screen name="auth/sign-up" options={{ title: 'Create Account', headerShown: false }} />
+              <Stack.Screen name="auth/reset-password" options={{ title: 'New Password', headerShown: false }} />
               <Stack.Screen name="auth/forgot-password" options={{ title: 'Reset Password' }} />
               <Stack.Screen name="advisor/[id]" options={{ title: 'Talk to an Advisor' }} />
               <Stack.Screen name="about" options={{ title: 'About SKANDX' }} />

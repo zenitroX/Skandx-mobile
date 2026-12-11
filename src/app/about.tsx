@@ -1,7 +1,10 @@
 import { ScrollView, View, Text, StyleSheet, Linking, Pressable, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import Constants from 'expo-constants';
+import { useStats } from '@/hooks/queries';
 import { colors } from '@/lib/colors';
+import { formatINRCompact, formatIndianNumber } from '@/lib/format';
+import { fonts } from '@/lib/typography';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
@@ -29,6 +32,34 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+const count = (n: number | null | undefined) => (n == null ? '—' : formatIndianNumber(n));
+
+/** The platform numbers, one card per row: assets listed, auctions tracked, value, buyers. */
+function StatCards() {
+  const { data } = useStats();
+  const s = data?.data;
+  const tiles = [
+    { label: 'Assets listed', value: count(s?.assets_listed) },
+    { label: 'Auctions tracked', value: count(s?.auctions_tracked) },
+    { label: 'Auctioned asset value', value: s?.auctioned_asset_value == null ? '—' : formatINRCompact(s.auctioned_asset_value) },
+    { label: 'Registered buyers', value: count(s?.registered_buyers) },
+  ];
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>SKANDX in numbers</Text>
+      <View style={styles.statStack}>
+        {tiles.map((tile) => (
+          <View key={tile.label} style={styles.statCard}>
+            <Text style={styles.statLabel}>{tile.label}</Text>
+            <Text style={styles.statValue}>{tile.value}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export default function AboutScreen() {
   return (
     <>
@@ -40,6 +71,8 @@ export default function AboutScreen() {
           <Text style={styles.tagline}>India&apos;s bank auction property marketplace</Text>
           <Text style={styles.version}>Version {APP_VERSION}</Text>
         </View>
+
+        <StatCards />
 
         <Section title="What is SKANDX?">
           <Text style={styles.body}>
@@ -94,6 +127,21 @@ const styles = StyleSheet.create({
   section: { marginTop: 24, paddingHorizontal: 16 },
   sectionTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
   card: { backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 2 },
+  statStack: { gap: 12 },
+  statCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    gap: 4,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  statLabel: { fontSize: 11, fontFamily: fonts.sansSemi, letterSpacing: 0.9, color: colors.textSecondary, textTransform: 'uppercase' },
+  statValue: { fontFamily: fonts.serif, fontSize: 30, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   body: { fontSize: 14, color: colors.textPrimary, lineHeight: 22 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   rowLabel: { fontSize: 14, color: colors.textPrimary },

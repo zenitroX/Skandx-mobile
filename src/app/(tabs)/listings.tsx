@@ -3,16 +3,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
 import { StaleNotice } from '@/components/StaleNotice';
+import { StatusBarScrim } from '@/components/StatusBarScrim';
 import { colors } from '@/lib/colors';
 import { useAuctionList, useFacets } from '@/hooks/queries';
 import { fonts } from '@/lib/typography';
-import type { AuctionFilters, TypeBucket } from '@/lib/types';
+import type { AuctionFilters, SortOption, TypeBucket } from '@/lib/types';
+
+// The website's sort menu, mapped to the API's sort values.
+const SORTS: { value: SortOption; label: string }[] = [
+  { value: 'deadline_asc', label: 'Sort: Ending Soon' },
+  { value: 'newest', label: 'Sort: Newest' },
+  { value: 'price_asc', label: 'Reserve: Low to High' },
+  { value: 'price_desc', label: 'Reserve: High to Low' },
+];
 
 // Reserve budget presets in rupees. The API filters on reserve_price_inr.
 const LAKH = 100_000;
@@ -55,18 +64,23 @@ function filtersFromRoute(district?: string, type?: TypeBucket): Filters {
 const activeCount = (f: Filters) => f.districts.length + f.types.length + f.banks.length + (f.budget > 0 ? 1 : 0);
 
 export default function ListingsScreen() {
-  const params = useLocalSearchParams<{ district?: string; type?: TypeBucket }>();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ district?: string; type?: TypeBucket; open?: string; at?: string }>();
   const [q, setQ] = useState('');
+  const [sort, setSort] = useState<SortOption>('deadline_asc');
+  const [refreshing, setRefreshing] = useState(false);
   const [applied, setApplied] = useState<Filters>(() => filtersFromRoute(params.district, params.type));
-  const [filterVisible, setFilterVisible] = useState(false);
+  const [filterVisible, setFilterVisible] = useState(() => params.open === 'filters');
 
-  // A home-screen shortcut (district or type) replaces the applied filters. Done during render
-  // so there is no extra effect pass.
-  const routeKey = `${params.district ?? ''}|${params.type ?? ''}`;
+  // A home-screen shortcut either opens the filter sheet (keeping the current filters) or
+  // replaces the filters with a district or type. Done during render so there is no extra
+  // effect pass; `at` changes on every tap so a repeat tap still counts.
+  const routeKey = `${params.district ?? ''}|${params.type ?? ''}|${params.open ?? ''}|${params.at ?? ''}`;
   const [seenRouteKey, setSeenRouteKey] = useState(routeKey);
   if (routeKey !== seenRouteKey) {
     setSeenRouteKey(routeKey);
-    setApplied(filtersFromRoute(params.district, params.type));
+    if (params.open === 'filters') setFilterVisible(true);
+    else setApplied(filtersFromRoute(params.district, params.type));
   }
 
   const budget = BUDGETS[applied.budget];
@@ -78,10 +92,11 @@ export default function ListingsScreen() {
       bank: applied.banks.length ? applied.banks : undefined,
       min_price: budget.min,
       max_price: budget.max,
+      sort,
     }),
-    [q, applied, budget],
+    [q, applied, budget, sort],
   );
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error } = useAuctionList(filters);
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error, refetch } = useAuctionList(filters);
   const { data: facets } = useFacets();
 
   const listings = data?.listings ?? [];
@@ -92,44 +107,94 @@ export default function ListingsScreen() {
     if (hasNextPage && !isFetchingNextPage) fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
+  async function onRefresh() {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.searchRow}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search district, bank, type…"
-            placeholderTextColor={colors.textTertiary}
-            value={q}
-            onChangeText={setQ}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-          />
-        </View>
-        <TouchableOpacity style={styles.filterBtn} onPress={() => setFilterVisible(true)} accessibilityLabel="Filters">
-          <Ionicons name="options-outline" size={20} color={colors.primary} />
-          {count > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{count}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {data?.total != null && (
-        <Text style={styles.count}>{data.total} {data.total === 1 ? 'listing' : 'listings'}</Text>
-      )}
-
-      <StaleNotice source={source} />
-
-      {isError && (
-        <Text style={styles.error}>{(error as any)?.message ?? 'Failed to load listings.'}</Text>
-      )}
-
+    <View style={styles.safe}>
       <FlatList
         data={listings}
         keyExtractor={(item) => item.id}
+        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+            progressViewOffset={insets.top}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <View style={styles.titleRow}>
+              <Text style={styles.pageTitle} accessibilityRole="header">Listings</Text>
+              {data?.total != null && (
+                <Text style={styles.count}>
+                  <Text style={styles.countStrong}>{data.total}</Text> {data.total === 1 ? 'property' : 'properties'}
+                </Text>
+              )}
+            </View>
+
+            <View style={styles.searchRow}>
+              <View style={styles.searchBox}>
+                <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Search by city, locality, or bank…"
+                  placeholderTextColor={colors.textTertiary}
+                  value={q}
+                  onChangeText={setQ}
+                  returnKeyType="search"
+                  clearButtonMode="while-editing"
+                />
+              </View>
+              <TouchableOpacity style={styles.filterBtn} onPress={() => setFilterVisible(true)} accessibilityLabel="Filters">
+                <Ionicons name="options-outline" size={20} color={colors.primary} />
+                {count > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{count}</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            {/* Sort: swipeable chips, edge to edge */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.sortScroll}
+              contentContainerStyle={styles.sortRow}
+              keyboardShouldPersistTaps="handled"
+            >
+              {SORTS.map((s) => {
+                const on = s.value === sort;
+                return (
+                  <Pressable
+                    key={s.value}
+                    style={[styles.sortChip, on && styles.sortChipOn]}
+                    onPress={() => setSort(s.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                  >
+                    <Text style={[styles.sortChipText, on && styles.sortChipTextOn]}>{s.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <StaleNotice source={source} />
+
+            {isError && (
+              <Text style={styles.error}>{(error as any)?.message ?? 'Failed to load listings.'}</Text>
+            )}
+          </View>
+        }
+        ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         renderItem={({ item }) => (
           <ListingCard
             listing={item}
@@ -143,9 +208,15 @@ export default function ListingsScreen() {
             <Text style={styles.empty}>No listings match your search.</Text>
           )
         }
-        ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={{ margin: 16 }} /> : undefined}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        ListFooterComponent={
+          <>
+            {isFetchingNextPage && <ActivityIndicator color={colors.primary} style={{ margin: 16 }} />}
+            {/* Room for the floating tab bar */}
+            <View style={{ height: insets.bottom + 96 }} />
+          </>
+        }
       />
+      <StatusBarScrim />
 
       <FilterSheet
         visible={filterVisible}
@@ -158,7 +229,7 @@ export default function ListingsScreen() {
           setFilterVisible(false);
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -303,17 +374,33 @@ function Checkbox({ label, checked, onPress, wide = false }: {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
+  header: { paddingBottom: 14 },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  pageTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 33, letterSpacing: -0.4, color: colors.textPrimary },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   searchBox: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 44,
+    height: 46,
     paddingHorizontal: 14,
     borderRadius: 12,
-    backgroundColor: colors.surfaceHover,
+    backgroundColor: colors.surface,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
+  countStrong: { fontFamily: fonts.sansBold, color: colors.textPrimary },
+  // Edge to edge: the scroll view cancels the list's 16px side padding.
+  sortScroll: { marginHorizontal: -16, flexGrow: 0 },
+  sortRow: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
+  sortChip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.surface },
+  sortChipOn: { backgroundColor: colors.primary },
+  sortChipText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary },
+  sortChipTextOn: { fontFamily: fonts.sansSemi, color: colors.onPrimary },
   searchInput: { flex: 1, fontSize: 14, color: colors.textPrimary, paddingVertical: 0 },
   filterBtn: {
     width: 44,
@@ -341,7 +428,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: { color: colors.onPrimary, fontSize: 11, fontFamily: fonts.sansSemi },
-  count: { fontSize: 12, color: colors.textSecondary, marginHorizontal: 16, marginBottom: 4 },
+  count: { fontSize: 13, fontFamily: fonts.sans, color: colors.textSecondary },
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 60 },
   error: { color: colors.error, margin: 16, textAlign: 'center' },
 

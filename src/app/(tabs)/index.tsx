@@ -1,15 +1,21 @@
-// Home screen: search, type shortcuts, featured listings and a recommended list.
+// Home screen: a compact top bar, search, type shortcuts, and the listings
+// (soonest auction first) as one card under another. Pull down to refresh.
+// (The website-style home page layout is saved in docs/website-layout-reference/.)
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import {
+  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FeaturedCard } from '@/components/FeaturedCard';
-import { ListingCard } from '@/components/ListingCard';
 import { StaleNotice } from '@/components/StaleNotice';
+import { StatusBarScrim } from '@/components/StatusBarScrim';
+import { useClosingSoon, useSiteSettings } from '@/hooks/queries';
 import { colors } from '@/lib/colors';
 import { missingConfig } from '@/lib/config';
-import { useClosingSoon, useStats } from '@/hooks/queries';
+import { portalList } from '@/lib/siteSettings';
 import { fonts } from '@/lib/typography';
 import type { TypeBucket } from '@/lib/types';
 
@@ -20,204 +26,179 @@ const TYPE_CHIPS: { bucket: TypeBucket; label: string; icon: keyof typeof Ionico
   { bucket: 'industrial', label: 'Industrial', icon: 'construct-outline' },
 ];
 
+const SIDE = 16;
+
 const openListings = (params?: Record<string, string>) =>
   router.push(params ? { pathname: '/(tabs)/listings', params } : '/(tabs)/listings');
 
+/** Open Listings with the filter sheet up. The timestamp makes a repeat tap open it again. */
+const openFilters = () => openListings({ open: 'filters', at: String(Date.now()) });
+
 export default function HomeScreen() {
-  const { data: statsRes } = useStats();
-  const { data: closingSoonRes } = useClosingSoon();
+  const insets = useSafeAreaInsets();
+  const closingSoon = useClosingSoon();
+  const settings = useSiteSettings();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const all = closingSoonRes?.listings ?? [];
-  const featured = all.slice(0, 5);
-  const recommended = all.slice(5);
-  const assetsListed = statsRes?.data?.assets_listed;
+  const listings = closingSoon.data?.listings ?? [];
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await closingSoon.refetch();
+    setRefreshing(false);
+  }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <FlatList
-        data={recommended}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={
-          <>
-            {__DEV__ && missingConfig.length > 0 && (
-              <View style={styles.configWarn}>
-                <Text style={styles.configWarnTitle}>Dev setup incomplete</Text>
-                <Text style={styles.configWarnText}>
-                  Missing {missingConfig.join(', ')}. Add them to .env.local, then run npx expo start -c.
-                </Text>
-              </View>
-            )}
-
-            {/* Top bar */}
-            <View style={styles.topBar}>
-              <View>
-                <Text style={styles.brand}>
-                  SKAND<Text style={styles.brandAccent}>X</Text>
-                </Text>
-                <Text style={styles.subtitle}>
-                  Bank auction properties{assetsListed != null ? ` · ${assetsListed} listed` : ''}
-                </Text>
-              </View>
-              <Pressable
-                style={styles.avatar}
-                onPress={() => router.push('/(tabs)/profile')}
-                accessibilityRole="button"
-                accessibilityLabel="Profile"
-              >
-                <Ionicons name="person-outline" size={20} color={colors.primary} />
-              </Pressable>
-            </View>
-
-            {/* Search + filters */}
-            <View style={styles.searchRow}>
-              <Pressable style={styles.search} onPress={() => openListings()} accessibilityRole="search">
-                <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-                <Text style={styles.searchText}>Search city, district or bank</Text>
-              </Pressable>
-              <Pressable style={styles.filterBtn} onPress={() => openListings()} accessibilityLabel="Filters">
-                <Ionicons name="options-outline" size={20} color={colors.primary} />
-              </Pressable>
-            </View>
-
-            {/* Type shortcuts */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {TYPE_CHIPS.map((chip) => (
-                <TouchableOpacity
-                  key={chip.bucket}
-                  style={styles.chip}
-                  onPress={() => openListings({ type: chip.bucket })}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name={chip.icon} size={16} color={colors.primary} />
-                  <Text style={styles.chipText}>{chip.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <StaleNotice source={closingSoonRes?.source} />
-
-            {/* Featured */}
-            {featured.length > 0 && (
-              <>
-                <SectionHeader title="Featured listings" onAction={() => openListings()} />
-                <FlatList
-                  horizontal
-                  data={featured}
-                  keyExtractor={(item) => item.id}
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.featuredRow}
-                  ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
-                  renderItem={({ item }) => (
-                    <FeaturedCard
-                      listing={item}
-                      onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
-                    />
-                  )}
-                />
-              </>
-            )}
-
-            {recommended.length > 0 && <SectionHeader title="Recommended" />}
-          </>
-        }
-        renderItem={({ item }) => (
-          <ListingCard
-            listing={item}
-            onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
-            compact
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + 8 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+            progressViewOffset={insets.top}
           />
-        )}
-        ListEmptyComponent={
-          featured.length === 0 ? <Text style={styles.empty}>No listings yet. Check back soon.</Text> : undefined
         }
-        ListFooterComponent={<View style={{ height: 96 }} />}
-      />
-    </SafeAreaView>
-  );
-}
+      >
+        {__DEV__ && missingConfig.length > 0 && (
+          <View style={styles.configWarn}>
+            <Text style={styles.configWarnTitle}>Dev setup incomplete</Text>
+            <Text style={styles.configWarnText}>
+              Missing {missingConfig.join(', ')}. Add them to .env.local, then run npx expo start -c.
+            </Text>
+          </View>
+        )}
 
-function SectionHeader({ title, onAction }: { title: string; onAction?: () => void }) {
-  return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {onAction && (
-        <TouchableOpacity onPress={onAction} hitSlop={8}>
-          <Text style={styles.seeAll}>See all</Text>
-        </TouchableOpacity>
-      )}
+        {/* Top bar */}
+        <View style={styles.topBar}>
+          <View>
+            <Text style={styles.logo} accessibilityRole="header">
+              skand<Text style={styles.logoX}>X</Text>
+            </Text>
+            <Text style={styles.tagline}>Verified bank auction properties</Text>
+          </View>
+          <Pressable
+            style={styles.avatar}
+            onPress={() => router.push('/(tabs)/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+          >
+            <Ionicons name="person-outline" size={20} color={colors.primary} />
+          </Pressable>
+        </View>
+
+        {/* Search + filters */}
+        <View style={styles.searchRow}>
+          <Pressable style={styles.search} onPress={() => openListings()} accessibilityRole="search">
+            <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
+            <Text style={styles.searchText}>Search city, district or bank</Text>
+          </Pressable>
+          <Pressable style={styles.filterBtn} onPress={openFilters} accessibilityRole="button" accessibilityLabel="Filters">
+            <Ionicons name="options-outline" size={20} color={colors.primary} />
+          </Pressable>
+        </View>
+
+        {/* Type shortcuts */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {TYPE_CHIPS.map((chip) => (
+            <TouchableOpacity
+              key={chip.bucket}
+              style={styles.chip}
+              onPress={() => openListings({ type: chip.bucket })}
+              activeOpacity={0.8}
+            >
+              <Ionicons name={chip.icon} size={16} color={colors.primary} />
+              <Text style={styles.chipText}>{chip.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        <StaleNotice source={closingSoon.data?.source} />
+
+        {/* The listings, soonest auction first: one card under another */}
+        {listings.length > 0 ? (
+          <View style={styles.list}>
+            {listings.map((item) => (
+              <FeaturedCard
+                key={item.id}
+                listing={item}
+                onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
+              />
+            ))}
+          </View>
+        ) : closingSoon.isLoading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loading} />
+        ) : (
+          <Text style={styles.empty}>No listings yet. Check back soon.</Text>
+        )}
+
+        {/* Statutory notice (DESIGN.md section 8) */}
+        <Text style={styles.notice}>
+          SKANDX does not conduct or accept live auction bids. Bids and EMD go through the bank’s official
+          portals ({portalList(settings)}).
+        </Text>
+
+        {/* Room for the floating tab bar */}
+        <View style={{ height: insets.bottom + 96 }} />
+      </ScrollView>
+      <StatusBarScrim />
     </View>
   );
 }
 
+const shadow = {
+  shadowColor: colors.shadow,
+  shadowOpacity: 0.06,
+  shadowRadius: 6,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 2,
+} as const;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  list: { paddingBottom: 16 },
+  screen: { flex: 1, backgroundColor: colors.background },
   configWarn: { backgroundColor: colors.errorSoft, padding: 12, margin: 12, borderRadius: 8 },
   configWarnTitle: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.error },
   configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
 
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12 },
-  brand: { fontFamily: fonts.serif, fontSize: 28, color: colors.primary, letterSpacing: -0.5 },
-  brandAccent: { color: colors.accent },
-  subtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE },
+  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.brandDeep, letterSpacing: -0.5 },
+  logoX: { color: colors.accent },
+  tagline: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 1 },
+  avatar: { ...shadow, width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, marginTop: 16 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SIDE, marginTop: 16 },
   search: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 44,
+    height: 46,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceHover,
-  },
-  searchText: { fontSize: 14, color: colors.textTertiary },
-  filterBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    ...shadow,
   },
+  searchText: { fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
+  filterBtn: { ...shadow, width: 46, height: 46, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
-  chips: { paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
+  chips: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 2, gap: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 36,
+    height: 38,
     paddingHorizontal: 14,
-    borderRadius: 18,
+    borderRadius: 19,
     backgroundColor: colors.surface,
-    marginRight: 8,
+    ...shadow,
   },
   chipText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary },
 
-  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 16, marginTop: 16, marginBottom: 10 },
-  sectionTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary },
-  seeAll: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.primary },
-  featuredRow: { paddingHorizontal: 16, paddingBottom: 4 },
+  list: { gap: 16, paddingHorizontal: SIDE, paddingTop: 20 },
+  loading: { marginVertical: 40 },
+  empty: { textAlign: 'center', color: colors.textSecondary, marginVertical: 32 },
 
-  empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 40 },
+  notice: { fontSize: 11, lineHeight: 16, fontFamily: fonts.sans, color: colors.textSecondary, marginHorizontal: 20, marginTop: 10 },
 });

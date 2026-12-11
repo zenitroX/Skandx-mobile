@@ -1,35 +1,63 @@
-// Property detail screen.
+// Property detail screen: photos, price and auction schedule, property facts, bank
+// documents, verification and risks, with the main actions in a bar at the bottom.
+// Layout and tokens follow DESIGN.md: cards separated by surface and shadow, serif
+// headings, tabular numbers, and the gold button only for the contact CTA.
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Linking, Pressable, ScrollView, Share,
-  StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Share, StyleSheet, Text,
+  TouchableOpacity, useWindowDimensions, View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { StaleNotice } from '@/components/StaleNotice';
 import { TypeBadge } from '@/components/TypeBadge';
-import { colors } from '@/lib/colors';
-import { countdownLabel, formatDate, formatINR, titleCase } from '@/lib/format';
-import { useAuth } from '@/providers/AuthProvider';
-import { MAX_COMPARE, useCompare } from '@/providers/CompareProvider';
 import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
+import { colors } from '@/lib/colors';
 import { config } from '@/lib/config';
+import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
+import type { Listing } from '@/lib/listing';
+import {
+  auctionBadge, keyFacts, NOT_STATED, pageIndex, possessionLabel, repeatsText, statedText,
+  verificationChecks, type KeyFactKind, type VerificationCheck,
+} from '@/lib/propertyDetail';
+import { fonts } from '@/lib/typography';
+import { useAuth } from '@/providers/AuthProvider';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const H_PAD = 16;
+const HERO_HEIGHT = 250;
+
+const FACT_ICONS: Record<KeyFactKind, IconName> = {
+  area: 'resize-outline',
+  builtUp: 'cube-outline',
+  beds: 'bed-outline',
+  baths: 'water-outline',
+  furnishing: 'home-outline',
+};
+
+const money = (value: number | null) => (value == null ? NOT_STATED : formatINR(value));
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/(tabs)/');
+}
 
 export default function PropertyDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, isLoading, isError, error } = useAuction(id);
+  const { data, isLoading, isError, error, refetch, isRefetching } = useAuction(id);
   const { user } = useAuth();
-  const { ids: compareIds, has: inCompare, toggle: toggleCompare } = useCompare();
   const { data: watchlistIds } = useWatchlistIds();
   const toggleSaved = useToggleSaved();
-  const [imgIndex, setImgIndex] = useState(0);
+  const insets = useSafeAreaInsets();
+  const [barHeight, setBarHeight] = useState(96);
 
   const listing = data?.listing;
   const isSaved = !!listing && (watchlistIds ?? []).includes(listing.id);
-  const isCompared = !!listing && inCompare(listing.id);
 
   // Record view
   const userId = user?.id;
@@ -40,262 +68,712 @@ export default function PropertyDetailScreen() {
     }
   }, [userId, listingId]);
 
-  if (isLoading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} size="large" />
-        <Text style={styles.loadingText}>Loading property…</Text>
-      </View>
-    );
-  }
+  if (isLoading) return <DetailSkeleton />;
 
   if (isError || !listing) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>{(error as any)?.status === 404 ? 'Property not found.' : 'Could not load property.'}</Text>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backBtnText}>Go back</Text>
-        </TouchableOpacity>
-      </View>
+      <ErrorState
+        notFound={(error as any)?.status === 404}
+        retrying={isRefetching}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
-  const countdown = countdownLabel(listing.auctionDate);
+  const l: Listing = listing;
 
   async function handleShare() {
     const webUrl = config.webUrl;
-    const url = webUrl ? `${webUrl}/properties/${listing!.routeKey}` : null;
-    await Share.share({ title: listing!.title, message: [listing!.title, url].filter(Boolean).join('\n') });
+    const url = webUrl ? `${webUrl}/properties/${l.routeKey}` : null;
+    await Share.share({ title: l.title, message: [l.title, url].filter(Boolean).join('\n') });
   }
 
   function handleSave() {
     if (!user) { router.push('/auth/sign-in'); return; }
-    toggleSaved.mutate({ propertyId: listing!.id, save: !isSaved });
+    toggleSaved.mutate({ propertyId: l.id, save: !isSaved });
   }
 
-  function handleCompare() {
-    if (!isCompared && compareIds.length >= MAX_COMPARE) {
-      alert(`You can compare up to ${MAX_COMPARE} properties. Remove one first.`);
-      return;
-    }
-    toggleCompare(listing!.id);
+  function openAdvisor() {
+    if (!user) { router.push('/auth/sign-in'); return; }
+    router.push({ pathname: '/advisor/[id]', params: { id: l.id } });
   }
 
-  function openPdf() {
-    if (listing?.noticePdfUrl) Linking.openURL(listing.noticePdfUrl);
-  }
+  const openPdf = () => { if (l.noticePdfUrl) void Linking.openURL(l.noticePdfUrl); };
+  const openMap = () => {
+    if (l.locationLine) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.locationLine)}`);
+  };
 
-  function openBidding() {
-    if (listing?.biddingPortalUrl) Linking.openURL(listing.biddingPortalUrl);
-  }
+  const countdown = countdownLabel(l.auctionDate);
+  const emdCountdown = countdownLabel(l.emdLastDate);
+  const possession = possessionLabel(l.possessionType);
+  const facts = keyFacts(l);
+  const checks = verificationChecks(l.verification);
+  const drop = l.priceDropPercentage != null && l.priceDropPercentage > 0 ? Math.round(l.priceDropPercentage) : null;
+  const previousPrice =
+    l.previousReservePrice != null && l.reservePrice != null && l.previousReservePrice > l.reservePrice
+      ? l.previousReservePrice
+      : null;
 
-  const images = listing.images;
+  const areaDescription = statedText(l.areaDescription);
+  const patta = statedText(l.pattaOrDoorNo);
+  const pincode = statedText(l.pincode);
+  const locationText = statedText(l.locationLine);
+  const districtName = statedText(l.district);
+  const stateName = statedText(l.state);
+  const inspection = statedText(l.inspectionInfo);
+  const description = statedText(l.description);
+  const source = statedText(l.sourcePortal);
+  const showDescription = !!description && !repeatsText(description, areaDescription);
+  const boundaries = (['north', 'east', 'south', 'west'] as const).map((dir) => ({
+    dir,
+    value: statedText(l.boundaries?.[dir] ?? null),
+  }));
+  const hasBoundaries = boundaries.some((b) => b.value);
+  const hasPropertyDetails = !!areaDescription || !!patta || l.surveyNumbers.length > 0 || hasBoundaries;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+    <View style={styles.screen}>
+      {/* Save and share sit in the navigation header, top right, next to the back arrow */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={handleSave}
+                disabled={toggleSaved.isPending}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={!user ? 'Sign in to save' : isSaved ? 'Remove from saved' : 'Save property'}
+                accessibilityState={{ selected: isSaved, disabled: toggleSaved.isPending }}
+              >
+                <Ionicons
+                  name={isSaved ? 'heart' : 'heart-outline'}
+                  size={22}
+                  color={isSaved ? colors.heart : colors.primary}
+                />
+              </Pressable>
+              <Pressable
+                onPress={handleShare}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Share property"
+              >
+                <Ionicons name="share-outline" size={22} color={colors.primary} />
+              </Pressable>
+            </View>
+          ),
+        }}
+      />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: barHeight + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
         <StaleNotice source={data?.source} />
 
-        {/* Gallery */}
-        {images.length > 0 ? (
-          <View>
-            <Image
-              source={{ uri: images[imgIndex] }}
-              style={styles.mainImage}
-              contentFit="cover"
-              recyclingKey={images[imgIndex]}
-            />
-            {images.length > 1 && (
-              <ScrollView horizontal style={styles.thumbRow} showsHorizontalScrollIndicator={false}>
-                {images.map((uri, i) => (
-                  <Pressable key={uri} onPress={() => setImgIndex(i)}>
-                    <Image source={{ uri }} style={[styles.thumb, i === imgIndex && styles.thumbActive]} contentFit="cover" />
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
-          </View>
-        ) : (
-          <PlaceholderImage size="full" />
-        )}
+        <Gallery images={l.images} badge={auctionBadge(countdown)} ended={countdown === 'Ended'} />
 
-        <View style={styles.body}>
-          {/* Title + badges */}
-          <View style={styles.row}>
-            <TypeBadge bucket={listing.typeBucket} />
-            {listing.possessionType && listing.possessionType !== 'UNKNOWN' && (
-              <Text style={styles.possession}>{listing.possessionType === 'PHYSICAL' ? 'Physical possession' : 'Symbolic possession'}</Text>
-            )}
+        {/* Title block */}
+        <View style={styles.header}>
+          <View style={styles.badges}>
+            <TypeBadge bucket={l.typeBucket} />
+            {possession && <Text style={styles.softPill}>{possession}</Text>}
           </View>
-          <Text style={styles.title}>{listing.title}</Text>
-          <Text style={styles.location}>{listing.locationLine || '—'}</Text>
-
-          {/* Price block */}
-          <View style={styles.priceBlock}>
-            <View>
-              <Text style={styles.priceLabel}>Reserve price</Text>
-              <Text style={styles.price}>{formatINR(listing.reservePrice)}</Text>
+          <Text style={styles.title}>{l.title}</Text>
+          {!!l.locationLine && (
+            <View style={styles.locationRow}>
+              <Ionicons name="location-outline" size={16} color={colors.textSecondary} style={styles.locationIcon} />
+              <Text style={styles.location} numberOfLines={3}>{l.locationLine}</Text>
             </View>
-            {listing.priceDropPercentage != null && listing.priceDropPercentage > 0 && (
-              <View style={styles.dropBadge}>
-                <Text style={styles.dropText}>↓ {Math.round(listing.priceDropPercentage)}% lower</Text>
+          )}
+          {facts.length > 0 && (
+            <View style={styles.facts}>
+              {facts.map((f) => (
+                <View key={f.kind} style={styles.fact}>
+                  <Ionicons name={FACT_ICONS[f.kind]} size={14} color={colors.primary} />
+                  <Text style={styles.factText}>{f.label}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Price */}
+        <Card>
+          <Text style={styles.label}>Reserve price</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{money(l.reservePrice)}</Text>
+            {drop != null && (
+              <View style={styles.dropPill}>
+                <Ionicons name="trending-down" size={14} color={colors.warningText} />
+                <Text style={styles.dropText}>{drop}% lower</Text>
               </View>
             )}
           </View>
-          <Row label="EMD" value={formatINR(listing.emdAmount)} />
-          <Row label="Bid increment" value={formatINR(listing.bidIncrement)} />
-
-          {/* Key dates */}
-          <SectionTitle title="Key dates" />
-          {listing.auctionDate && (
-            <Row label="Auction date" value={`${formatDate(listing.auctionDate, true)}${countdown ? `  ·  ${countdown}` : ''}`} accent={countdown === 'Ended' ? undefined : colors.primary} />
-          )}
-          {listing.emdLastDate && <Row label="EMD deadline" value={formatDate(listing.emdLastDate, true)} />}
-          {listing.inspectionInfo && <Row label="Inspection" value={listing.inspectionInfo} />}
-          {listing.lastConfirmedAt && <Row label="Last confirmed" value={formatDate(listing.lastConfirmedAt)} />}
-
-          {/* Location details */}
-          <SectionTitle title="Location" />
-          {listing.pattaOrDoorNo && <Row label="Patta / Door No." value={listing.pattaOrDoorNo} />}
-          {listing.surveyNumbers.length > 0 && <Row label="Survey numbers" value={listing.surveyNumbers.join(', ')} />}
-          {listing.areaDescription && <Row label="Area" value={listing.areaDescription} />}
-          {listing.areaSqft != null && <Row label="Area (sqft)" value={listing.areaSqft.toLocaleString('en-IN')} />}
-          {listing.boundaries && (
-            <>
-              <Text style={styles.miniTitle}>Boundaries</Text>
-              {Object.entries(listing.boundaries)
-                .filter(([, v]) => !!v)
-                .map(([dir, val]) => <Row key={dir} label={titleCase(dir)} value={String(val)} />)}
-            </>
-          )}
-
-          {/* Bank details */}
-          <SectionTitle title="Bank" />
-          <Row label="Bank" value={listing.bankName ?? '—'} />
-          {listing.branchName && <Row label="Branch" value={listing.branchName} />}
-          {listing.sourcePortal && <Row label="Portal" value={listing.sourcePortal} />}
-
-          {/* Verification and risk */}
-          {listing.verification?.status && (
-            <>
-              <SectionTitle title="Verification" />
-              <Row label="Status" value={titleCase(listing.verification.status)} />
-              {listing.verification.reviewed_at && <Row label="Reviewed" value={formatDate(listing.verification.reviewed_at)} />}
-            </>
-          )}
-          {listing.riskDisclosures.length > 0 && (
-            <>
-              <SectionTitle title="Risk disclosures" />
-              {listing.riskDisclosures.map((r, i) => (
-                <Text key={i} style={styles.risk}>• {r}</Text>
-              ))}
-            </>
-          )}
-
-          {listing.description && (
-            <>
-              <SectionTitle title="Description" />
-              <Text style={styles.desc}>{listing.description}</Text>
-            </>
-          )}
-
-          {/* Action buttons */}
-          <View style={styles.actions}>
-            {listing.noticePdfUrl && (
-              <ActionBtn label="Bank notice PDF" onPress={openPdf} secondary />
-            )}
-            {listing.biddingPortalUrl && (
-              <ActionBtn label="Bid on bank portal ↗" onPress={openBidding} />
-            )}
-            <ActionBtn
-              label={user ? (isSaved ? 'Remove from watchlist' : 'Save to watchlist') : 'Sign in to save'}
-              onPress={handleSave}
-              secondary
-            />
-            <ActionBtn
-              label={isCompared ? 'Remove from compare' : compareIds.length >= MAX_COMPARE ? 'Compare full (remove one first)' : 'Add to compare'}
-              onPress={handleCompare}
-              secondary
-            />
-            <ActionBtn label="Talk to an advisor" onPress={() => {
-              if (!user) { router.push('/auth/sign-in'); return; }
-              router.push({ pathname: '/advisor/[id]', params: { id: listing!.id } });
-            }} />
-            <ActionBtn label="Share" onPress={handleShare} secondary />
+          {previousPrice != null && <Text style={styles.was}>Previously {formatINR(previousPrice)}</Text>}
+          <View style={styles.tiles}>
+            <StatTile label="EMD" value={money(l.emdAmount)} />
+            <StatTile label="Bid increment" value={money(l.bidIncrement)} />
           </View>
+        </Card>
+
+        {/* Schedule */}
+        <Card title="Auction schedule" icon="calendar-outline">
+          <ScheduleRow
+            icon="hammer-outline"
+            label="Auction"
+            value={l.auctionDate ? formatDate(l.auctionDate, true) : NOT_STATED}
+            note={countdown}
+          />
+          <ScheduleRow
+            icon="wallet-outline"
+            label="EMD deadline"
+            value={l.emdLastDate ? formatDate(l.emdLastDate, true) : NOT_STATED}
+            note={emdCountdown === 'Ended' ? 'Closed' : emdCountdown}
+          />
+          {inspection && <ScheduleRow icon="eye-outline" label="Inspection" value={inspection} />}
+          {l.lastConfirmedAt && (
+            <ScheduleRow icon="refresh-outline" label="Last confirmed with the bank" value={formatDate(l.lastConfirmedAt)} />
+          )}
+        </Card>
+
+        {/* Location: the place, its district and state, the pincode, and a map link */}
+        <Card title="Location" icon="location-outline">
+          <Text style={styles.locationText}>{locationText ?? NOT_STATED}</Text>
+          {districtName && <DetailRow label="District" value={districtName} />}
+          {stateName && <DetailRow label="State" value={stateName} />}
+          {pincode && <DetailRow label="Pincode" value={pincode} />}
+          {!!l.locationLine && (
+            <TouchableOpacity style={styles.mapRow} onPress={openMap} activeOpacity={0.7} accessibilityRole="link">
+              <Ionicons name="navigate-outline" size={18} color={colors.primary} />
+              <Text style={styles.mapText}>Open in Maps</Text>
+              <Ionicons name="open-outline" size={16} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+        </Card>
+
+        {/* Property */}
+        {hasPropertyDetails && (
+          <Card title="Property" icon="map-outline">
+            {areaDescription && <DetailRow label="Area" value={areaDescription} />}
+            {patta && <DetailRow label="Patta / door no." value={patta} />}
+            {l.surveyNumbers.length > 0 && <DetailRow label="Survey numbers" value={l.surveyNumbers.join(', ')} />}
+            {hasBoundaries && (
+              <View>
+                <Text style={styles.rowLabel}>Boundaries</Text>
+                <View style={styles.boundaryGrid}>
+                  {boundaries.map(({ dir, value }) => (
+                    <View key={dir} style={styles.boundaryCell}>
+                      <Text style={styles.boundaryDir}>{titleCase(dir)}</Text>
+                      <Text style={styles.boundaryValue}>{value ?? NOT_STATED}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+          </Card>
+        )}
+
+        {showDescription && description && (
+          <Card title="About this property" icon="document-text-outline">
+            <ExpandableText text={description} />
+          </Card>
+        )}
+
+        {/* Bank and documents */}
+        <Card title="Bank and documents" icon="business-outline">
+          <DetailRow label="Bank" value={statedText(l.bankName) ?? NOT_STATED} />
+          <DetailRow label="Branch" value={statedText(l.branchName) ?? NOT_STATED} />
+          {source && <DetailRow label="Source" value={source} />}
+          {l.noticePdfUrl && (
+            <Pressable
+              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+              onPress={openPdf}
+              accessibilityRole="link"
+              accessibilityLabel="Open the bank's sale notice (PDF)"
+            >
+              <IconBadge icon="document-attach-outline" />
+              <View style={styles.flex}>
+                <Text style={styles.linkTitle}>Bank sale notice</Text>
+                <Text style={styles.linkSub}>PDF from the bank</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color={colors.primary} />
+            </Pressable>
+          )}
+        </Card>
+
+        {/* Verification */}
+        {checks.length > 0 && (
+          <Card title="Verification" icon="shield-checkmark-outline">
+            {checks.map((c) => <CheckRow key={c.key} check={c} />)}
+          </Card>
+        )}
+
+        {/* Risks */}
+        {l.riskDisclosures.length > 0 && (
+          <Card title="Risk disclosures" icon="alert-circle-outline" tone="warning">
+            {l.riskDisclosures.map((r, i) => (
+              <View key={i} style={styles.riskRow}>
+                <View style={styles.riskDot} />
+                <Text style={styles.riskText}>{r}</Text>
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {/* Statutory line (DESIGN.md section 8) */}
+        <View style={styles.notice}>
+          <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+          <Text style={styles.noticeText}>
+            SKANDX does not conduct auctions or accept bids. Bids go through the bank&apos;s official portal.
+          </Text>
         </View>
       </ScrollView>
 
-      {/* Compare bar */}
-      {compareIds.length > 0 && (
-        <View style={styles.compareBar}>
-          <Text style={styles.compareBarText}>{compareIds.length} / {MAX_COMPARE} selected for compare</Text>
-          <TouchableOpacity onPress={() => router.push('/compare')}>
-            <Text style={styles.compareBarLink}>Compare →</Text>
+      {/* Action bar */}
+      <View
+        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}
+        onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+      >
+        <View style={styles.barButtons}>
+          <View style={styles.barPrice}>
+            <Text style={styles.barLabel}>Reserve price</Text>
+            <Text style={styles.barPriceText} numberOfLines={1}>
+              {l.reservePrice != null ? formatINRCompact(l.reservePrice) : NOT_STATED}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnGold]}
+            onPress={openAdvisor}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Ionicons name="chatbubbles-outline" size={17} color={colors.onAccent} />
+            <Text style={styles.btnGoldText}>Talk to an advisor</Text>
           </TouchableOpacity>
         </View>
-      )}
-    </SafeAreaView>
-  );
-}
-
-function Row({ label, value, accent }: { label: string; value: string; accent?: string }) {
-  return (
-    <View style={rowStyles.container}>
-      <Text style={rowStyles.label}>{label}</Text>
-      <Text style={[rowStyles.value, accent ? { color: accent } : null]}>{value}</Text>
+      </View>
     </View>
   );
 }
-const rowStyles = StyleSheet.create({
-  container: { flexDirection: 'row', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  label: { flex: 1, fontSize: 13, color: colors.textSecondary },
-  value: { flex: 1.5, fontSize: 13, color: colors.textPrimary, textAlign: 'right' },
-});
 
-function SectionTitle({ title }: { title: string }) {
-  return <Text style={styles.sectionTitle}>{title}</Text>;
-}
+function Gallery({ images, badge, ended }: { images: string[]; badge: string | null; ended: boolean }) {
+  const { width: windowWidth } = useWindowDimensions();
+  const [width, setWidth] = useState(windowWidth - H_PAD * 2);
+  const [index, setIndex] = useState(0);
 
-function ActionBtn({ label, onPress, secondary }: { label: string; onPress(): void; secondary?: boolean }) {
   return (
-    <TouchableOpacity style={[styles.actionBtn, secondary && styles.actionBtnSecondary]} onPress={onPress}>
-      <Text style={[styles.actionBtnText, secondary && styles.actionBtnTextSecondary]}>{label}</Text>
-    </TouchableOpacity>
+    <View style={styles.hero} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {images.length > 0 ? (
+        <FlatList
+          data={images}
+          keyExtractor={(uri, i) => `${i}-${uri}`}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={(e) => setIndex(pageIndex(e.nativeEvent.contentOffset.x, width, images.length))}
+          getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+          renderItem={({ item, index: i }) => (
+            <Image
+              source={{ uri: item }}
+              style={{ width, height: HERO_HEIGHT }}
+              contentFit="cover"
+              transition={150}
+              recyclingKey={item}
+              accessibilityLabel={`Photo ${i + 1} of ${images.length}`}
+            />
+          )}
+        />
+      ) : (
+        <PlaceholderImage size="full" />
+      )}
+
+      {badge && (
+        <View style={[styles.glassPill, styles.pillTopLeft]}>
+          <Ionicons name="time-outline" size={14} color={ended ? colors.textSecondary : colors.primary} />
+          <Text style={[styles.glassText, !ended && styles.glassTextActive]}>{badge}</Text>
+        </View>
+      )}
+      {images.length > 1 && (
+        <View style={[styles.glassPill, styles.pillBottomRight]}>
+          <Ionicons name="images-outline" size={14} color={colors.textPrimary} />
+          <Text style={styles.glassText}>
+            {index + 1} / {images.length}
+          </Text>
+        </View>
+      )}
+    </View>
   );
 }
 
+function Card({
+  title, icon, tone = 'default', children,
+}: { title?: string; icon?: IconName; tone?: 'default' | 'warning'; children: ReactNode }) {
+  const warning = tone === 'warning';
+  return (
+    <View style={[styles.card, warning && styles.cardWarning]}>
+      {title && (
+        <View style={styles.cardHead}>
+          {icon && <IconBadge icon={icon} tone={tone} />}
+          <Text style={[styles.cardTitle, warning && styles.cardTitleWarning]}>{title}</Text>
+        </View>
+      )}
+      <View style={styles.cardBody}>{children}</View>
+    </View>
+  );
+}
+
+function IconBadge({ icon, tone = 'default' }: { icon: IconName; tone?: 'default' | 'warning' }) {
+  const warning = tone === 'warning';
+  return (
+    <View style={[styles.iconBadge, warning && styles.iconBadgeWarning]}>
+      <Ionicons name={icon} size={16} color={warning ? colors.warningText : colors.primary} />
+    </View>
+  );
+}
+
+function StatTile({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.tile}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.tileValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+    </View>
+  );
+}
+
+function ScheduleRow({ icon, label, value, note }: { icon: IconName; label: string; value: string; note?: string | null }) {
+  const past = note === 'Ended' || note === 'Closed';
+  return (
+    <View style={styles.scheduleRow}>
+      <View style={styles.scheduleIcon}>
+        <Ionicons name={icon} size={16} color={colors.textSecondary} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={[styles.scheduleValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+      </View>
+      {note && <Text style={[styles.notePill, past && styles.notePillPast]}>{note}</Text>}
+    </View>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+    </View>
+  );
+}
+
+function CheckRow({ check }: { check: VerificationCheck }) {
+  return (
+    <View style={styles.checkRow}>
+      <Ionicons
+        name={check.done ? 'checkmark-circle' : 'time-outline'}
+        size={20}
+        color={check.done ? colors.success : colors.warning}
+      />
+      <View style={styles.flex}>
+        <Text style={styles.checkLabel}>{check.label}</Text>
+        <Text style={styles.checkMeta}>
+          {check.status}
+          {check.reviewedAt ? ` · ${formatDate(check.reviewedAt)}` : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function ExpandableText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 280;
+  return (
+    <View>
+      <Text style={styles.bodyText} numberOfLines={long && !open ? 5 : undefined}>{text}</Text>
+      {long && (
+        <Pressable onPress={() => setOpen((o) => !o)} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.more}>{open ? 'Show less' : 'Read more'}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <View style={styles.screen} accessibilityLabel="Loading property" accessibilityRole="progressbar">
+      <View style={[styles.hero, styles.skeletonHero]} />
+      <View style={styles.header}>
+        <View style={[styles.skeleton, { width: 96, height: 20 }]} />
+        <View style={[styles.skeleton, { width: '85%', height: 28, marginTop: 14 }]} />
+        <View style={[styles.skeleton, { width: '60%', height: 16, marginTop: 10 }]} />
+      </View>
+      <View style={[styles.card, styles.skeletonCard]}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    </View>
+  );
+}
+
+function ErrorState({ notFound, retrying, onRetry }: { notFound: boolean; retrying: boolean; onRetry(): void }) {
+  return (
+    <View style={[styles.screen, styles.center]}>
+      <View style={styles.errorIcon}>
+        <Ionicons name={notFound ? 'search-outline' : 'cloud-offline-outline'} size={28} color={colors.primary} />
+      </View>
+      <Text style={styles.errorTitle}>{notFound ? 'Property not found' : 'Could not load this property'}</Text>
+      <Text style={styles.errorBody}>
+        {notFound ? 'It may have been removed, or the link is wrong.' : 'Check your connection and try again.'}
+      </Text>
+      {!notFound && (
+        <TouchableOpacity
+          style={[styles.btn, styles.btnPrimary, styles.errorBtn, retrying && styles.disabled]}
+          onPress={onRetry}
+          disabled={retrying}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          {retrying ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.btnPrimaryText}>Try again</Text>}
+        </TouchableOpacity>
+      )}
+      <Pressable onPress={goBack} hitSlop={8} accessibilityRole="button" style={styles.errorBack}>
+        <Text style={styles.more}>Go back</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const cardShadow = {
+  shadowColor: colors.shadow,
+  shadowOpacity: 0.06,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+} as const;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  loadingText: { marginTop: 12, color: colors.textSecondary },
-  errorText: { fontSize: 16, color: colors.error, textAlign: 'center' },
-  backBtn: { marginTop: 16, padding: 12 },
-  backBtnText: { color: colors.primary, fontSize: 14 },
-  mainImage: { width: '100%', height: 240 },
-  thumbRow: { paddingHorizontal: 8, paddingVertical: 8 },
-  thumb: { width: 60, height: 60, borderRadius: 6, marginRight: 6 },
-  thumbActive: { borderWidth: 2, borderColor: colors.primary },
-  body: { padding: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  possession: { fontSize: 12, color: colors.textSecondary },
-  title: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
-  location: { fontSize: 13, color: colors.textSecondary, marginBottom: 16 },
-  priceBlock: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  priceLabel: { fontSize: 11, color: colors.textSecondary },
-  price: { fontSize: 24, fontWeight: '800', color: colors.textPrimary },
-  dropBadge: { marginLeft: 12, backgroundColor: colors.warningSoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
-  dropText: { fontSize: 12, fontWeight: '600', color: colors.warningText },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginTop: 20, marginBottom: 6 },
-  miniTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, marginTop: 10, marginBottom: 4 },
-  risk: { fontSize: 12, color: colors.error, marginBottom: 4 },
-  desc: { fontSize: 13, color: colors.textPrimary, lineHeight: 20 },
-  actions: { gap: 10, marginTop: 24 },
-  actionBtn: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  actionBtnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  actionBtnText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
-  actionBtnTextSecondary: { color: colors.textPrimary },
-  compareBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: colors.primaryLight, borderTopWidth: 1, borderColor: colors.border },
-  compareBarText: { fontSize: 13, color: colors.primary },
-  compareBarLink: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { paddingTop: 8 },
+  flex: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center', padding: 32 },
+  muted: { color: colors.textSecondary, fontFamily: fonts.sans },
+  disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.85 },
+
+  // Gallery
+  hero: {
+    marginHorizontal: H_PAD,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceHover,
+    minHeight: HERO_HEIGHT,
+    justifyContent: 'center',
+  },
+  glassPill: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.glass,
+  },
+  pillTopLeft: { top: 12, left: 12 },
+  pillBottomRight: { bottom: 12, right: 12 },
+  glassText: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  glassTextActive: { color: colors.primary },
+
+  // Title block
+  header: { paddingHorizontal: H_PAD, paddingTop: 16, paddingBottom: 4 },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  softPill: {
+    fontSize: 12,
+    fontFamily: fonts.sansMedium,
+    color: colors.textSecondary,
+    backgroundColor: colors.surfaceHover,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  title: {
+    fontFamily: fonts.serif,
+    fontSize: 26,
+    lineHeight: 32,
+    color: colors.textPrimary,
+    letterSpacing: -0.3,
+    marginTop: 10,
+  },
+  locationRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  locationIcon: { marginTop: 2 },
+  location: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  fact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.primaryLight,
+  },
+  factText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.primary, fontVariant: ['tabular-nums'] },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+
+  // Cards
+  card: {
+    marginHorizontal: H_PAD,
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    ...cardShadow,
+  },
+  cardWarning: { backgroundColor: colors.warningSoft, shadowOpacity: 0, elevation: 0 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+  cardTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary },
+  cardTitleWarning: { color: colors.warningText },
+  cardBody: { gap: 14 },
+  iconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+  },
+  iconBadgeWarning: { backgroundColor: colors.surface },
+
+  // Price
+  label: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary },
+  priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: -8 },
+  price: { fontFamily: fonts.sansBold, fontSize: 30, color: colors.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  dropPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.warningSoft,
+  },
+  dropText: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.warningText },
+  was: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    textDecorationLine: 'line-through',
+    fontVariant: ['tabular-nums'],
+    marginTop: -10,
+  },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.surfaceSubtle, gap: 4 },
+  tileValue: { fontSize: 16, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+
+  // Rows
+  rowLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary, marginBottom: 3 },
+  rowValue: { fontSize: 15, lineHeight: 21, color: colors.textPrimary, fontFamily: fonts.sans },
+  scheduleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  scheduleIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceSubtle,
+  },
+  scheduleValue: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  notePill: {
+    fontSize: 12,
+    fontFamily: fonts.sansSemi,
+    color: colors.primary,
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  notePillPast: { color: colors.textSecondary, backgroundColor: colors.surfaceHover },
+  boundaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  boundaryCell: { flexGrow: 1, flexBasis: '45%', padding: 10, borderRadius: 10, backgroundColor: colors.surfaceSubtle },
+  boundaryDir: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.textSecondary },
+  boundaryValue: { fontSize: 14, lineHeight: 19, color: colors.textPrimary, marginTop: 2 },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+  },
+  linkTitle: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+  linkSub: { fontSize: 12, color: colors.textSecondary, marginTop: 1 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  checkLabel: { fontSize: 15, fontFamily: fonts.sansMedium, color: colors.textPrimary },
+  checkMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 1, fontVariant: ['tabular-nums'] },
+  riskRow: { flexDirection: 'row', gap: 10 },
+  riskDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning, marginTop: 8 },
+  riskText: { flex: 1, fontSize: 14, lineHeight: 21, color: colors.warningText },
+  bodyText: { fontSize: 15, lineHeight: 23, color: colors.textPrimary, fontFamily: fonts.sans },
+  more: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary, marginTop: 6 },
+  notice: { flexDirection: 'row', gap: 8, marginHorizontal: H_PAD + 4, marginTop: 20 },
+  noticeText: { flex: 1, fontSize: 12, lineHeight: 18, color: colors.textSecondary },
+
+  // Action bar
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 12,
+    paddingHorizontal: H_PAD,
+    backgroundColor: colors.primary,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 12,
+  },
+  barButtons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  barPrice: { flex: 1, minWidth: 0 },
+  barLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onPrimary, opacity: 0.8 },
+  barPriceText: { fontSize: 20, fontFamily: fonts.sansBold, color: colors.onPrimary, fontVariant: ['tabular-nums'] },
+  locationText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.sans, color: colors.textPrimary },
+  mapRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 4 },
+  mapText: { flex: 1, fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary },
+  btn: {
+    flex: 1,
+    height: 52,
+    borderRadius: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  btnGold: { flex: 1.35, backgroundColor: colors.accent },
+  btnGoldText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onAccent },
+  btnPrimary: { backgroundColor: colors.primary },
+  btnPrimaryText: { fontSize: 16, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+
+  // Loading and error
+  skeletonHero: { height: HERO_HEIGHT },
+  skeleton: { borderRadius: 8, backgroundColor: colors.surfaceHover },
+  skeletonCard: { height: 140, alignItems: 'center', justifyContent: 'center' },
+  errorIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+    marginBottom: 16,
+  },
+  errorTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.textPrimary, textAlign: 'center' },
+  errorBody: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, textAlign: 'center', marginTop: 8 },
+  errorBtn: { flex: 0, alignSelf: 'stretch', marginTop: 24 },
+  errorBack: { marginTop: 12 },
 });
