@@ -3,7 +3,8 @@ import { Stack } from 'expo-router';
 import Constants from 'expo-constants';
 import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 
-const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+// No made-up fallback: show a dash if the version cannot be read.
+const APP_VERSION = Constants.expoConfig?.version ?? '—';
 
 function Row({ label, value, url }: { label: string; value: string; url?: string }) {
   const styles = useLegacyStyles(makeStyles);
@@ -46,12 +47,12 @@ export default function AboutScreen() {
 
         <Section title="What is SKANDX?">
           <Text style={styles.body}>
-            SKANDX helps buyers discover, evaluate, and bid on bank-auctioned properties across
-            India — from residential flats and independent houses to commercial spaces, plots, and
-            industrial assets.{'\n\n'}
-            All listings are sourced directly from bank SARFAESI notices and DRT auctions, then
-            verified and structured so you can compare properties side-by-side and reach out to an
-            advisor in seconds.
+            SKANDX helps buyers find and evaluate bank auction properties, from residential flats and
+            independent houses to commercial spaces, plots and industrial assets.{'\n\n'}
+            Listings are taken from public bank auction notices and set out so you can compare
+            properties side by side and reach out to an advisor.{'\n\n'}
+            SKANDX does not conduct auctions or accept bids; bids go through the bank&apos;s official
+            portals.
           </Text>
         </Section>
 

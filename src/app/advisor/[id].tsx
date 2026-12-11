@@ -102,7 +102,7 @@ export default function AdvisorScreen() {
           <Text style={styles.successIcon}>✅</Text>
           <Text style={styles.successTitle}>Request sent!</Text>
           <Text style={styles.successRef}>Reference: {leadCode}</Text>
-          <Text style={styles.successText}>An advisor will contact you within one business day. You can track the status in your Profile under &quot;Requests&quot;.</Text>
+          <Text style={styles.successText}>An advisor will contact you on the number you gave. You can track the status in your Profile under &quot;Requests&quot;.</Text>
           <TouchableOpacity style={styles.btn} onPress={() => router.back()}><Text style={styles.btnText}>Done</Text></TouchableOpacity>
         </View>
       </SafeAreaView>

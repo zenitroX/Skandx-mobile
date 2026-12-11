@@ -16,7 +16,7 @@ const SLIDES: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'business-outline',
     title: 'Find bank auction properties',
-    body: 'Homes, plots and offices from banks across Tamil Nadu, in one place.',
+    body: 'Homes, plots and offices from bank auction notices, in one place.',
   },
   {
     icon: 'document-text-outline',
