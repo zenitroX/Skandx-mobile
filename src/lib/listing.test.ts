@@ -136,3 +136,24 @@ describe('portalHost', () => {
     expect(portalHost('not a url')).toBeNull();
   });
 });
+
+describe('mapListing links', () => {
+  it('keeps http(s) links for the notice and the bid portal', () => {
+    const l = mapListing({
+      ...base,
+      source_pdf_url: 'https://bank.example/notice.pdf',
+      bidding_portal_url: 'http://www.baanknet.com/auction/1',
+    } as unknown as ApiListing);
+    expect(l.noticePdfUrl).toBe('https://bank.example/notice.pdf');
+    expect(l.biddingPortalUrl).toBe('http://www.baanknet.com/auction/1');
+  });
+
+  it.each(['intent://scan/#Intent;scheme=x;end', 'javascript:alert(1)', 'file:///sdcard/x', 'baanknet.com', 'https://'])(
+    'drops a link that is not a web address: %p',
+    (url) => {
+      const l = mapListing({ ...base, source_pdf_url: url, bidding_portal_url: url } as unknown as ApiListing);
+      expect(l.noticePdfUrl).toBeNull();
+      expect(l.biddingPortalUrl).toBeNull();
+    },
+  );
+});

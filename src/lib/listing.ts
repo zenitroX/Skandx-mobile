@@ -113,6 +113,12 @@ function str(value: unknown): string | null {
   return null;
 }
 
+/** Links from scraped data are opened on tap, so keep web links only (drops intent:, javascript:, file:). */
+function httpUrl(value: unknown): string | null {
+  const s = str(value);
+  return s && /^https?:\/\/[^\s/]/i.test(s) ? s : null;
+}
+
 function parseJson(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   try {
@@ -178,8 +184,8 @@ export function mapListing(raw: ApiListing): Listing {
     bankName: str(raw.bank_name),
     branchName: isPlaceholderValue(str(raw.branch_name)) ? null : str(raw.branch_name),
     sourcePortal: str(raw.source_portal),
-    noticePdfUrl: str(raw.source_pdf_url),
-    biddingPortalUrl: str(raw.bidding_portal_url),
+    noticePdfUrl: httpUrl(raw.source_pdf_url),
+    biddingPortalUrl: httpUrl(raw.bidding_portal_url),
     assetCategory: str(raw.asset_category),
     typeBucket: typeBucketFor(str(raw.asset_category) ?? str((raw as any).ui_type)),
     possessionType: str(raw.possession_type),

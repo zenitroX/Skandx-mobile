@@ -63,7 +63,6 @@ export function useAuction(idOrSlug: string | undefined) {
     enabled: !!idOrSlug,
     queryFn: ({ signal }) => api.getAuction(idOrSlug!, signal),
     select: (res) => ({ listing: mapListing(res.data), source: res.source ?? null }),
-    retry: (count, error: any) => error?.status !== 404 && count < 2,
   });
 }
 
