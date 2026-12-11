@@ -1,5 +1,6 @@
 // Root layout: providers (gestures, theme, data, auth), the root stack, and the launch sequence
 // that shows the intro over the home screen (so the home header is mounted to receive the logo).
+import '@/lib/polyfills';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import {

@@ -58,6 +58,18 @@ const config: ExpoConfig = {
           'SKANDX uses your location to fill in your preferred city. Only the city name is saved.',
       },
     ],
+    // Release builds: R8 renames an Expo view class that is created by reflection, which crashes
+    // the app on launch. Debug builds are unaffected. Re-enable with keep rules before a store build.
+    [
+      'expo-build-properties',
+      {
+        android: {
+          enableMinifyInReleaseBuilds: false,
+        },
+      },
+    ],
+    // Local Windows builds need CMake 4.x for long-path support; see the plugin file.
+    './plugins/with-cmake-version.js',
   ],
   experiments: {
     typedRoutes: false,
