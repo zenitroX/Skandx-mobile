@@ -1,5 +1,5 @@
 // A listing in a list. Pressing it tilts it toward the finger with perspective, presses it down
-// (scale and a smaller shadow) and springs back; the first time a card appears it fades in and
+// (scale) and springs back; the first time a card appears it fades in and
 // rises a little. Its photo carries a shared transition tag so it grows into the detail gallery.
 // All motion runs in gesture worklets / animated styles on the UI thread.
 import { Image } from 'expo-image';
@@ -36,7 +36,7 @@ export interface ListingCardProps {
 // Cards that already played their entrance (per screen), so scrolling back up does not replay it.
 const entered = new Set<string>();
 
-const CARD_COLORS: ThemeColorMap = { backgroundColor: 'surface', shadowColor: 'shadow' };
+const CARD_COLORS: ThemeColorMap = { backgroundColor: 'surface' };
 const TILT_DEG = 5;
 
 function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact = false, index = 0 }: ListingCardProps) {
@@ -94,9 +94,6 @@ function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact
     const a = appear.value;
     return {
       opacity: a,
-      shadowOpacity: 0.1 - 0.06 * p,
-      shadowRadius: 14 - 8 * p,
-      elevation: 5 - 3 * p,
       transform: [
         { perspective: 900 },
         { translateY: (1 - a) * 18 },
@@ -205,7 +202,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginVertical: 8,
     borderRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
   },
   photoClip: { borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
   badges: { position: 'absolute', left: 12, top: 12, flexDirection: 'row', gap: 6 },

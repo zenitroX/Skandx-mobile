@@ -32,7 +32,7 @@ export function Snackbar({ message, actionLabel, onAction, onDismiss, bottom, du
       style={[styles.wrap, { bottom }]}
       pointerEvents="box-none"
     >
-      <View style={[styles.bar, { backgroundColor: colors.surface, shadowColor: colors.shadow }]} accessibilityLiveRegion="polite">
+      <View style={[styles.bar, { backgroundColor: colors.surface }]} accessibilityLiveRegion="polite">
         <Text style={[styles.message, { color: colors.text }]} numberOfLines={2}>
           {message}
         </Text>
@@ -54,10 +54,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 6,
   },
   message: { flex: 1, fontSize: 14, fontFamily: fonts.sans },
   action: { fontSize: 14, fontFamily: fonts.sansSemi },

@@ -42,8 +42,8 @@ const ICONS: Record<string, [IconName, IconName]> = {
   profile: ['person', 'person-outline'],
 };
 
-const SHELL: ThemeColorMap = { backgroundColor: 'glass', shadowColor: 'shadow' };
-const SOLID_SHELL: ThemeColorMap = { backgroundColor: 'surface', shadowColor: 'shadow' };
+const SHELL: ThemeColorMap = { backgroundColor: 'glass' };
+const SOLID_SHELL: ThemeColorMap = { backgroundColor: 'surface' };
 
 /** Turns a #RRGGBB theme colour into an rgba() string with the given opacity. */
 function withAlpha(hex: string, alpha: number): string {
@@ -71,7 +71,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       ]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
-      {/* Clipped layers share the bar's rounded corners. The shadow sits on the outer view, which is not clipped. */}
+      {/* Clipped layers share the bar's rounded corners. */}
       <View style={[StyleSheet.absoluteFill, styles.clip]} pointerEvents="none">
         {CAN_BLUR && (
           <BlurView
@@ -167,10 +167,6 @@ const styles = StyleSheet.create({
     right: SIDE,
     height: TAB_BAR_HEIGHT,
     borderRadius: RADIUS,
-    shadowOffset: { width: 0, height: 8 },
-    shadowRadius: 24,
-    shadowOpacity: 0.12,
-    elevation: 8,
   },
   clip: { borderRadius: RADIUS, overflow: 'hidden' },
   hairline: { borderWidth: 1, borderRadius: RADIUS },
