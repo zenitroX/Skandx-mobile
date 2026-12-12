@@ -1,19 +1,19 @@
-// Home screen: a compact top bar, search, type shortcuts, and the listings
-// (soonest auction first) as one card under another. Pull down to refresh.
+// Home screen: a pinned top bar whose search bar folds into an icon beside the profile button as
+// you scroll, then type shortcuts and the listings (soonest auction first). Pull down to refresh.
 // (The website-style home page layout is saved in docs/website-layout-reference/.)
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  useWindowDimensions,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FeaturedCard } from '@/components/FeaturedCard';
+import { ListingCard } from '@/components/ListingCard';
 import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
-import { StatusBarScrim } from '@/components/StatusBarScrim';
 import { useClosingSoon, useSiteSettings } from '@/hooks/queries';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { missingConfig } from '@/lib/config';
@@ -29,6 +29,13 @@ const TYPE_CHIPS: { bucket: TypeBucket; label: string; icon: keyof typeof Ionico
 ];
 
 const SIDE = 16;
+const AVATAR = 42;
+const SEARCH_H = 46;
+const SEARCH_GAP = 16;
+/** Scroll distance over which the search bar folds into an icon beside the profile button. */
+const COLLAPSE = SEARCH_GAP + SEARCH_H;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const openListings = (params?: Record<string, string>) =>
   router.push(params ? { pathname: '/(tabs)/listings', params } : '/(tabs)/listings');
@@ -44,6 +51,32 @@ export default function HomeScreen() {
   const closingSoon = useClosingSoon();
   const settings = useSiteSettings();
   const [refreshing, setRefreshing] = useState(false);
+  const { width } = useWindowDimensions();
+  const [barH, setBarH] = useState(54); // top bar height, measured on layout
+
+  const top = insets.top + 8;
+  const expanded = top + barH + COLLAPSE;
+  const fullW = width - 2 * SIDE - SEARCH_H - 10;
+
+  const headerStyle = useAnimatedStyle(() => ({
+    height: interpolate(scrollY.value, [0, COLLAPSE], [expanded, top + barH + 8], Extrapolation.CLAMP),
+  }));
+  // The search bar shrinks to a circle and slides up beside the profile button.
+  const searchStyle = useAnimatedStyle(() => {
+    const p = interpolate(scrollY.value, [0, COLLAPSE], [0, 1], Extrapolation.CLAMP);
+    return {
+      top: interpolate(p, [0, 1], [top + barH + SEARCH_GAP, top + (barH - AVATAR) / 2]),
+      right: interpolate(p, [0, 1], [SIDE + SEARCH_H + 10, SIDE + AVATAR + 10]),
+      width: interpolate(p, [0, 1], [fullW, AVATAR]),
+      height: interpolate(p, [0, 1], [SEARCH_H, AVATAR]),
+      borderRadius: interpolate(p, [0, 1], [14, AVATAR / 2]),
+      paddingHorizontal: interpolate(p, [0, 1], [14, (AVATAR - 18) / 2]),
+    };
+  });
+  // The placeholder text and the filter button go first, before the bar is too narrow for them.
+  const fadeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, COLLAPSE * 0.4], [1, 0], Extrapolation.CLAMP),
+  }));
 
   const listings = closingSoon.data?.listings ?? [];
 
@@ -58,14 +91,14 @@ export default function HomeScreen() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingTop: insets.top + 8 }}
+        contentContainerStyle={{ paddingTop: expanded }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
-            progressViewOffset={insets.top}
+            progressViewOffset={expanded}
           />
         }
       >
@@ -77,35 +110,6 @@ export default function HomeScreen() {
             </Text>
           </View>
         )}
-
-        {/* Top bar */}
-        <View style={styles.topBar}>
-          <View>
-            <Text style={styles.logo} accessibilityRole="header">
-              skand<Text style={styles.logoX}>X</Text>
-            </Text>
-            <Text style={styles.tagline}>Verified bank auction properties</Text>
-          </View>
-          <Pressable
-            style={styles.avatar}
-            onPress={() => router.push('/(tabs)/profile')}
-            accessibilityRole="button"
-            accessibilityLabel="Profile"
-          >
-            <Ionicons name="person-outline" size={20} color={colors.primary} />
-          </Pressable>
-        </View>
-
-        {/* Search + filters */}
-        <View style={styles.searchRow}>
-          <Pressable style={styles.search} onPress={() => openListings()} accessibilityRole="search">
-            <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-            <Text style={styles.searchText}>Search city, district or bank</Text>
-          </Pressable>
-          <Pressable style={styles.filterBtn} onPress={openFilters} accessibilityRole="button" accessibilityLabel="Filters">
-            <Ionicons name="options-outline" size={20} color={colors.primary} />
-          </Pressable>
-        </View>
 
         {/* Type shortcuts */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -129,7 +133,7 @@ export default function HomeScreen() {
           <View style={styles.list}>
             {listings.map((item) => (
               <Reveal key={item.id} scrollY={scrollY}>
-                <FeaturedCard
+                <ListingCard
                   listing={item}
                   onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
                 />
@@ -151,7 +155,46 @@ export default function HomeScreen() {
         {/* Room for the floating tab bar */}
         <View style={{ height: insets.bottom + 96 }} />
       </Animated.ScrollView>
-      <StatusBarScrim />
+
+      {/* Pinned header, drawn over the list. It also covers the status bar. */}
+      <Animated.View style={[styles.header, { paddingTop: top }, headerStyle]}>
+        <View style={styles.topBar} onLayout={(e) => setBarH(e.nativeEvent.layout.height)}>
+          <View>
+            <Text style={styles.logo} accessibilityRole="header">
+              skand<Text style={styles.logoX}>X</Text>
+            </Text>
+            <Text style={styles.tagline}>Verified bank auction properties</Text>
+          </View>
+          <Pressable
+            style={styles.avatar}
+            onPress={() => router.push('/(tabs)/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+          >
+            <Ionicons name="person-outline" size={20} color={colors.primary} />
+          </Pressable>
+        </View>
+
+        <AnimatedPressable
+          style={[styles.search, searchStyle]}
+          onPress={() => openListings()}
+          accessibilityRole="search"
+          accessibilityLabel="Search city, district or bank"
+        >
+          <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
+          <Animated.Text style={[styles.searchText, fadeStyle]} numberOfLines={1}>
+            Search city, district or bank
+          </Animated.Text>
+        </AnimatedPressable>
+        <AnimatedPressable
+          style={[styles.filterBtn, { top: top + barH + SEARCH_GAP }, fadeStyle]}
+          onPress={openFilters}
+          accessibilityRole="button"
+          accessibilityLabel="Filters"
+        >
+          <Ionicons name="options-outline" size={20} color={colors.primary} />
+        </AnimatedPressable>
+      </Animated.View>
     </View>
   );
 }
@@ -162,25 +205,33 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   configWarnTitle: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.error },
   configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
 
+  header: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: colors.background },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE },
   logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.wordmark, letterSpacing: -0.5 },
   logoX: { color: colors.accent },
   tagline: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 1 },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SIDE, marginTop: 16 },
+  // Position and size of the search bar are animated (searchStyle); these are the fixed parts.
   search: {
-    flex: 1,
+    position: 'absolute',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    overflow: 'hidden',
     backgroundColor: colors.surface,
   },
-  searchText: { fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
-  filterBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  searchText: { flexShrink: 1, fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
+  filterBtn: {
+    position: 'absolute',
+    right: SIDE,
+    width: SEARCH_H,
+    height: SEARCH_H,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   chips: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 2, gap: 8 },
   chip: {

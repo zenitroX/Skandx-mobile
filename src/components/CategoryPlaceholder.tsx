@@ -1,6 +1,6 @@
 // Shown where a listing has no real photos (card and detail gallery): the category icon on a soft
 // accent tint with a "Photos pending" pill, so it is clearly not a picture of the property.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './Ionicons';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { TypeBucket } from '@/lib/types';

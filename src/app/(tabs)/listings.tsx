@@ -1,11 +1,14 @@
 // Listings screen: search, a filter sheet, and infinite scroll.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  useWindowDimensions,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
@@ -46,6 +49,8 @@ const TYPE_OPTIONS: { bucket: TypeBucket; label: string }[] = [
 ];
 
 const DISTRICTS_COLLAPSED = 4;
+/** Filter sheet open/close spring: settles quickly with almost no overshoot. */
+const SHEET_SPRING = { damping: 26, stiffness: 220, mass: 1 };
 
 interface Filters {
   districts: string[];
@@ -250,20 +255,70 @@ function FilterSheet({ visible, onClose, districts, banks, applied, onApply }: {
   applied: Filters;
   onApply(next: Filters): void;
 }) {
+  const styles = useLegacyStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // How far the sheet is pushed down: 0 = open, height = off screen.
+  const offset = useSharedValue(height);
+
+  useEffect(() => {
+    if (visible) offset.set(withSpring(0, SHEET_SPRING));
+  }, [visible, offset]);
+
+  // Slide the sheet away first, then let the parent unmount it.
+  const dismiss = useCallback((after: () => void) => {
+    offset.set(withTiming(height, { duration: 220 }, (done) => {
+      if (done) scheduleOnRN(after);
+    }));
+  }, [offset, height]);
+  const close = useCallback(() => dismiss(onClose), [dismiss, onClose]);
+
+  // Drag the top of the sheet down to close it; a short or slow drag springs back.
+  const drag = usePanGesture({
+    activeOffsetY: 8,
+    onUpdate: (e) => {
+      'worklet';
+      offset.set(Math.max(0, e.translationY));
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.translationY > 120 || e.velocityY > 900) scheduleOnRN(close);
+      else offset.set(withSpring(0, SHEET_SPRING));
+    },
+  });
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: interpolate(offset.get(), [0, height], [1, 0]) }));
+
   // Mounted only while open, so the draft starts from the applied filters each time.
+  // A sheet with rounded top corners over a dimmed screen; tapping the dimmed strip closes it.
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="none" onRequestClose={close}>
       {visible && (
-        <FilterBody districts={districts} banks={banks} applied={applied} onClose={onClose} onApply={onApply} />
+        <GestureHandlerRootView style={styles.modalRoot}>
+          <Animated.View style={[styles.backdrop, backdropStyle]} />
+          <Pressable style={{ height: insets.top + 24 }} onPress={close} accessibilityLabel="Close filters" />
+          <Animated.View style={[styles.modalRoot, sheetStyle]}>
+            <FilterBody
+              districts={districts}
+              banks={banks}
+              applied={applied}
+              drag={drag}
+              onClose={close}
+              onApply={(next) => dismiss(() => onApply(next))}
+            />
+          </Animated.View>
+        </GestureHandlerRootView>
       )}
     </Modal>
   );
 }
 
-function FilterBody({ districts, banks, applied, onClose, onApply }: {
+function FilterBody({ districts, banks, applied, drag, onClose, onApply }: {
   districts: string[];
   banks: string[];
   applied: Filters;
+  drag: ReturnType<typeof usePanGesture>;
   onClose(): void;
   onApply(next: Filters): void;
 }) {
@@ -280,17 +335,23 @@ function FilterBody({ districts, banks, applied, onClose, onApply }: {
   const allDistricts = draft.districts.length === 0;
 
   return (
-    <SafeAreaView style={styles.sheet} edges={['top', 'bottom']}>
-      <View style={styles.sheetHeader}>
-        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close filters">
-          <Ionicons name="close" size={22} color={colors.textPrimary} />
-        </Pressable>
-        <Text style={styles.sheetTitle}>Filters</Text>
-        <Pressable onPress={() => setDraft(filtersFromRoute())} hitSlop={10} style={styles.resetRow}>
-          <Ionicons name="refresh-outline" size={15} color={colors.textSecondary} />
-          <Text style={styles.resetText}>Reset</Text>
-        </Pressable>
-      </View>
+    <SafeAreaView style={styles.sheet} edges={['bottom']}>
+      {/* The handle and title row are the drag area for closing */}
+      <GestureDetector gesture={drag}>
+        <View>
+          <View style={styles.grabber} />
+          <View style={styles.sheetHeader}>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close filters">
+              <Ionicons name="close" size={22} color={colors.textPrimary} />
+            </Pressable>
+            <Text style={styles.sheetTitle}>Filters</Text>
+            <Pressable onPress={() => setDraft(filtersFromRoute())} hitSlop={10} style={styles.resetRow}>
+              <Ionicons name="refresh-outline" size={15} color={colors.textSecondary} />
+              <Text style={styles.resetText}>Reset</Text>
+            </Pressable>
+          </View>
+        </View>
+      </GestureDetector>
 
       <ScrollView contentContainerStyle={styles.sheetBody}>
         <Text style={styles.section}>CITY / DISTRICT</Text>
@@ -435,7 +496,10 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 60 },
   error: { color: colors.error, margin: 16, textAlign: 'center' },
 
-  sheet: { flex: 1, backgroundColor: colors.background },
+  modalRoot: { flex: 1 },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 10, backgroundColor: colors.textDisabled },
+  sheet: { flex: 1, backgroundColor: colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
   sheetTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.textPrimary },
   resetRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

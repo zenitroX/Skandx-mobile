@@ -2,7 +2,7 @@
 // fades into an opaque bar with a hairline bottom border that shows the property title, so the
 // page never shows through it. The close button and the
 // right-hand actions (share, like) stay in place in both states.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './Ionicons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';

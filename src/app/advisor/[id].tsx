@@ -1,7 +1,7 @@
 // Advisor request form with agreement step for paid assistance types.
 // 5% agreement text is marked "proposed" – needs legal sign-off before launch.
 // Styled like the rest of the app: white cards, navy selection, serif headings.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState } from 'react';

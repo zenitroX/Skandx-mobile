@@ -1,6 +1,6 @@
 // Share icon for the detail screen (flag: share). On tap the arrow tilts slightly upward and
 // springs back, and the ShareSheet rises from the bottom.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './Ionicons';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';

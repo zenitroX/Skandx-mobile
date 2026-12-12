@@ -2,16 +2,19 @@
 // documents, verification and risks, with the main actions in a bar at the bottom.
 // Layout and tokens follow DESIGN.md: cards separated by surface and shadow, serif
 // headings, tabular numbers, and the gold button only for the contact CTA.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Share, StyleSheet, Text,
   TouchableOpacity, useWindowDimensions, View,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
 
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { SamplePhotoTag } from '@/components/SamplePhotoTag';
 import { StaleNotice } from '@/components/StaleNotice';
@@ -22,7 +25,7 @@ import { config } from '@/lib/config';
 import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import {
-  auctionBadge, keyFacts, NOT_STATED, pageIndex, possessionLabel, repeatsText, statedText,
+  keyFacts, NOT_STATED, pageIndex, possessionLabel, repeatsText, statedText,
   verificationChecks, type KeyFactKind, type VerificationCheck,
 } from '@/lib/propertyDetail';
 import { fonts } from '@/lib/typography';
@@ -32,6 +35,10 @@ type IconName = keyof typeof Ionicons.glyphMap;
 
 const H_PAD = 16;
 const HERO_HEIGHT = 250;
+const THUMB_W = 72;
+const THUMB_GAP = 8;
+/** Photos slide to the next one on their own after this long; a swipe or the full-screen view pauses it. */
+const AUTO_ADVANCE_MS = 4000;
 
 const FACT_ICONS: Record<KeyFactKind, IconName> = {
   area: 'resize-outline',
@@ -122,6 +129,8 @@ export default function PropertyDetailScreen() {
   const pincode = statedText(l.pincode);
   const locationText = statedText(l.locationLine);
   const districtName = statedText(l.district);
+  // The same Google Maps embed the website shows: no API key, the address (and pincode) as the query.
+  const mapQuery = [locationText, pincode && !locationText?.includes(pincode) ? pincode : null].filter(Boolean).join(', ');
   const stateName = statedText(l.state);
   const inspection = statedText(l.inspectionInfo);
   const description = statedText(l.description);
@@ -152,7 +161,7 @@ export default function PropertyDetailScreen() {
                 <Ionicons
                   name={isSaved ? 'heart' : 'heart-outline'}
                   size={22}
-                  color={isSaved ? colors.heart : colors.primary}
+                  color={isSaved ? colors.heart : colors.textPrimary}
                 />
               </Pressable>
               <Pressable
@@ -161,7 +170,7 @@ export default function PropertyDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Share property"
               >
-                <Ionicons name="share-outline" size={22} color={colors.primary} />
+                <Ionicons name="share-outline" size={22} color={colors.textPrimary} />
               </Pressable>
             </View>
           ),
@@ -173,7 +182,7 @@ export default function PropertyDetailScreen() {
       >
         <StaleNotice source={data?.source} />
 
-        <Gallery images={l.images} sample={l.samplePhotos} badge={auctionBadge(countdown)} ended={countdown === 'Ended'} />
+        <Gallery images={l.images} sample={l.samplePhotos} />
 
         {/* Title block */}
         <View style={styles.header}>
@@ -226,6 +235,7 @@ export default function PropertyDetailScreen() {
             label="Auction"
             value={l.auctionDate ? formatDate(l.auctionDate, true) : NOT_STATED}
             note={countdown}
+            large
           />
           <ScheduleRow
             icon="wallet-outline"
@@ -242,6 +252,14 @@ export default function PropertyDetailScreen() {
         {/* Location: the place, its district and state, the pincode, and a map link */}
         <Card title="Location" icon="location-outline">
           <Text style={styles.locationText}>{locationText ?? NOT_STATED}</Text>
+          {!!mapQuery && (
+            // A live preview only: tapping opens Google Maps, so the map never takes over the page scroll.
+            <Pressable style={styles.mapPreview} onPress={openMap} accessibilityRole="link" accessibilityLabel="Open location in Maps">
+              <View pointerEvents="none" style={styles.flex}>
+                <WebView originWhitelist={['*']} source={{ html: mapEmbedHtml(mapQuery) }} style={styles.mapWeb} />
+              </View>
+            </Pressable>
+          )}
           {districtName && <DetailRow label="District" value={districtName} />}
           {stateName && <DetailRow label="State" value={stateName} />}
           {pincode && <DetailRow label="Pincode" value={pincode} />}
@@ -359,55 +377,106 @@ export default function PropertyDetailScreen() {
   );
 }
 
-function Gallery({ images, sample, badge, ended }: { images: string[]; sample: boolean; badge: string | null; ended: boolean }) {
-  const colors = useLegacyColors();
+/** Google only draws the embed inside an iframe (as the website does), so the WebView gets a page holding one. */
+function mapEmbedHtml(query: string) {
+  const src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&amp;z=13&amp;output=embed`;
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden}</style></head><body><iframe src="${src}" referrerpolicy="no-referrer-when-downgrade"></iframe></body></html>`;
+}
+
+function Gallery({ images, sample }: { images: string[]; sample: boolean }) {
   const styles = useLegacyStyles(makeStyles);
   const { width: windowWidth } = useWindowDimensions();
-  const [width, setWidth] = useState(windowWidth - H_PAD * 2);
+  const [width, setWidth] = useState(windowWidth);
   const [index, setIndex] = useState(0);
+  const [viewerAt, setViewerAt] = useState<number | null>(null);
+  const listRef = useRef<FlatList<string>>(null);
+  const thumbsRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [dragging, setDragging] = useState(false);
+  const reduceMotion = useReducedMotion();
+
+  // Auto-advance. It restarts after every page change, so a manual swipe also gets the full delay.
+  useEffect(() => {
+    if (images.length < 2 || viewerAt !== null || dragging || reduceMotion) return;
+    const timer = setTimeout(
+      () => listRef.current?.scrollToIndex({ index: (index + 1) % images.length, animated: true }),
+      AUTO_ADVANCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [index, images.length, viewerAt, dragging, reduceMotion]);
+
+  // Keep the current photo's thumbnail centred in the strip.
+  useEffect(() => {
+    const x = index * (THUMB_W + THUMB_GAP) - (windowWidth - THUMB_W) / 2;
+    thumbsRef.current?.scrollTo({ x: Math.max(0, x), animated: true });
+  }, [index, windowWidth]);
+
+  const goTo = (i: number, animated = true) => {
+    listRef.current?.scrollToIndex({ index: i, animated });
+    setIndex(i);
+  };
 
   return (
-    <View style={styles.hero} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {images.length > 0 ? (
-        <FlatList
-          data={images}
-          keyExtractor={(uri, i) => `${i}-${uri}`}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={32}
-          onScroll={(e) => setIndex(pageIndex(e.nativeEvent.contentOffset.x, width, images.length))}
-          getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-          renderItem={({ item, index: i }) => (
-            <Image
-              source={{ uri: item }}
-              style={{ width, height: HERO_HEIGHT }}
-              contentFit="cover"
-              transition={150}
-              recyclingKey={item}
-              accessibilityLabel={`Photo ${i + 1} of ${images.length}`}
-            />
-          )}
-        />
-      ) : (
-        <PlaceholderImage size="full" />
+    <View>
+      <View style={styles.hero} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {images.length > 0 ? (
+          <FlatList
+            ref={listRef}
+            data={images}
+            keyExtractor={(uri, i) => `${i}-${uri}`}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={32}
+            onScrollBeginDrag={() => setDragging(true)}
+            onScrollEndDrag={() => setDragging(false)}
+            onScroll={(e) => setIndex(pageIndex(e.nativeEvent.contentOffset.x, width, images.length))}
+            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+            renderItem={({ item, index: i }) => (
+              // Tap a photo to see it full screen.
+              <Pressable onPress={() => setViewerAt(i)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1} of ${images.length}, open full screen`}>
+                <Image
+                  source={{ uri: item }}
+                  style={{ width, height: HERO_HEIGHT }}
+                  contentFit="cover"
+                  transition={150}
+                  recyclingKey={item}
+                />
+              </Pressable>
+            )}
+          />
+        ) : (
+          <PlaceholderImage size="full" />
+        )}
+
+        {sample && <SamplePhotoTag />}
+      </View>
+
+      {/* Every photo as a thumbnail, like the website; tapping one shows it above. */}
+      {images.length > 1 && (
+        <ScrollView ref={thumbsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
+          {images.map((uri, i) => (
+            <Pressable
+              key={`${i}-${uri}`}
+              onPress={() => goTo(i)}
+              accessibilityRole="button"
+              accessibilityLabel={`Show photo ${i + 1}`}
+              accessibilityState={{ selected: i === index }}
+            >
+              <Image source={{ uri }} style={[styles.thumb, i === index && styles.thumbActive]} contentFit="cover" recyclingKey={`thumb-${uri}`} />
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
 
-      {badge && (
-        <View style={[styles.glassPill, styles.pillTopLeft]}>
-          <Ionicons name="time-outline" size={14} color={ended ? colors.textSecondary : colors.primary} />
-          <Text style={[styles.glassText, !ended && styles.glassTextActive]}>{badge}</Text>
-        </View>
-      )}
-      {/* Top-left holds the auction badge, so the tag sits bottom-left here. */}
-      {sample && <SamplePhotoTag style={{ top: undefined, bottom: 12 }} />}
-      {images.length > 1 && (
-        <View style={[styles.glassPill, styles.pillBottomRight]}>
-          <Ionicons name="images-outline" size={14} color={colors.textPrimary} />
-          <Text style={styles.glassText}>
-            {index + 1} / {images.length}
-          </Text>
-        </View>
+      {viewerAt !== null && (
+        <PhotoViewer
+          images={images}
+          index={viewerAt}
+          onClose={(page) => {
+            setViewerAt(null);
+            goTo(page, false);
+          }}
+        />
       )}
     </View>
   );
@@ -452,7 +521,9 @@ function StatTile({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ScheduleRow({ icon, label, value, note }: { icon: IconName; label: string; value: string; note?: string | null }) {
+function ScheduleRow({ icon, label, value, note, large }: {
+  icon: IconName; label: string; value: string; note?: string | null; large?: boolean;
+}) {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
   const past = note === 'Ended' || note === 'Closed';
@@ -463,7 +534,7 @@ function ScheduleRow({ icon, label, value, note }: { icon: IconName; label: stri
       </View>
       <View style={styles.flex}>
         <Text style={styles.rowLabel}>{label}</Text>
-        <Text style={[styles.scheduleValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+        <Text style={[styles.scheduleValue, large && styles.scheduleValueLarge, value === NOT_STATED && styles.muted]}>{value}</Text>
       </View>
       {note && <Text style={[styles.notePill, past && styles.notePillPast]}>{note}</Text>}
     </View>
@@ -575,28 +646,16 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   pressed: { opacity: 0.85 },
 
   // Gallery
+  // Edge to edge: no side margin or rounded corners on the main photo.
   hero: {
-    marginHorizontal: H_PAD,
-    borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: colors.surfaceHover,
     minHeight: HERO_HEIGHT,
     justifyContent: 'center',
   },
-  glassPill: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.glass,
-  },
-  pillTopLeft: { top: 12, left: 12 },
-  pillBottomRight: { bottom: 12, right: 12 },
-  glassText: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  glassTextActive: { color: colors.primary },
+  thumbs: { gap: THUMB_GAP, paddingHorizontal: H_PAD, paddingTop: 10 },
+  thumb: { width: THUMB_W, height: 54, borderRadius: 8, borderWidth: 2, borderColor: 'transparent' },
+  thumbActive: { borderColor: colors.primary },
 
   // Title block
   header: { paddingHorizontal: H_PAD, paddingTop: 16, paddingBottom: 4 },
@@ -661,7 +720,7 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   // Price
   label: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary },
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: -8 },
-  price: { fontFamily: fonts.sansBold, fontSize: 30, color: colors.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  price: { fontFamily: fonts.sansBold, fontSize: 24, color: colors.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   dropPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -696,6 +755,8 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
     backgroundColor: colors.surfaceSubtle,
   },
   scheduleValue: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  // The auction date is the one date buyers plan around, so it stands out from the others.
+  scheduleValueLarge: { fontSize: 19, fontFamily: fonts.sansBold },
   notePill: {
     fontSize: 12,
     fontFamily: fonts.sansSemi,
@@ -746,9 +807,11 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   },
   barButtons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   barPrice: { flex: 1, minWidth: 0 },
-  barLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onPrimary, opacity: 0.8 },
-  barPriceText: { fontSize: 20, fontFamily: fonts.sansBold, color: colors.onPrimary, fontVariant: ['tabular-nums'] },
+  barLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onPrimary },
+  barPriceText: { fontSize: 18, fontFamily: fonts.sansBold, color: colors.onPrimary, fontVariant: ['tabular-nums'] },
   locationText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.sans, color: colors.textPrimary },
+  mapPreview: { height: 200, marginTop: 12, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceHover },
+  mapWeb: { flex: 1, backgroundColor: 'transparent' },
   mapRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 4 },
   mapText: { flex: 1, fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary },
   btn: {

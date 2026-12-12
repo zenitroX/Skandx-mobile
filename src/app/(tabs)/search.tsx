@@ -1,6 +1,6 @@
 // Search: free text plus filters over the auction list (formerly the Listings tab). The quick filter
 // sheet with a live price slider is behind the filterSheet flag, otherwise the full filter modal.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';

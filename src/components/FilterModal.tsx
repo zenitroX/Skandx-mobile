@@ -1,7 +1,7 @@
 // The existing full-screen filter modal (districts, budget presets, type, bank). Used by Search
 // while the new bottom FilterSheet is behind its flag. Moved here unchanged from the old
 // Listings tab, except that its colours now follow the theme.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './Ionicons';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

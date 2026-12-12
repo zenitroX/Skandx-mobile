@@ -1,6 +1,6 @@
 // Sun/moon button that switches between light and dark (flag: themeToggle). The icon turns half a
 // revolution while the sun and moon crossfade; the colours themselves crossfade in ThemeProvider.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './Ionicons';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';

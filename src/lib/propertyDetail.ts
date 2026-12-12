@@ -100,14 +100,6 @@ export function keyFacts(
   return facts;
 }
 
-/** Turns countdownLabel() output into the pill on the photo: "Auction in 8 days", "Auction ended". */
-export function auctionBadge(countdown: string | null | undefined): string | null {
-  if (!countdown) return null;
-  if (countdown === 'Ended') return 'Auction ended';
-  if (countdown === 'Less than an hour') return 'Auction within the hour';
-  return `Auction ${countdown[0].toLowerCase()}${countdown.slice(1)}`;
-}
-
 /** Which gallery page is showing, from the horizontal scroll offset. */
 export function pageIndex(offsetX: number, pageWidth: number, count: number): number {
   if (!(pageWidth > 0) || count <= 0) return 0;

@@ -1,7 +1,7 @@
 // Listing detail. Opens as a transparent screen over the list: the card photo grows into the
 // gallery (shared element), photos swipe sideways, and dragging down (on the photo, or anywhere
 // while scrolled to the top) shrinks the page and reveals the list until it closes.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {

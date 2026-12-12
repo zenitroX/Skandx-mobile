@@ -8,9 +8,9 @@ export const colors = {
   primary: '#165A8C',        // brand navy: primary actions, links, focus
   primaryLight: '#EBF4FB',   // navy-soft: selected states, info tint
   accent: '#F0C811',          // brand amber: wordmark accent and attention CTAs
-  accentDeep: '#C48A0A',     // gold for small icons on white; the bright amber is too pale there
   wordmark: '#104770',       // the "skand" of the Home wordmark (light text in dark mode)
   brandDeep: '#104770',      // deep navy: the bottom nav bar and the advisory card
+  onBrandDeep: '#FFFFFF',    // text on brandDeep; navy in both themes, so white in both
   navInactive: 'rgba(255,255,255,0.72)', // icons and labels of the tabs that are not open (on brandDeep)
   onAccent: '#1A263B',       // text on solid amber (the gold call / contact CTA)
 
@@ -33,8 +33,8 @@ export const colors = {
 
   // Text
   textPrimary: '#1A263B',
-  textSecondary: '#52627A',  // muted-foreground: >= 4.5:1 on every surface
-  textTertiary: '#64748B',   // labels on white only
+  textSecondary: '#334155',  // muted-foreground: >= 4.5:1 on every surface
+  textTertiary: '#475569',   // labels on white only
   textDisabled: '#94A3B8',
   onPrimary: '#FFFFFF',      // text on navy
   onPrimaryLine: 'rgba(255,255,255,0.35)', // outline button on navy ("WhatsApp us")

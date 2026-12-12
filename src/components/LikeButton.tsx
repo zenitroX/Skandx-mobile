@@ -1,6 +1,6 @@
 // Heart button. Like: the heart dips, springs past full size and fills with the accent colour,
 // and a light haptic plays. Unlike: the fill fades gently back to the outline. All motion is driven from gesture worklets.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './Ionicons';
 import { useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, useTapGesture, type TapGesture } from 'react-native-gesture-handler';

@@ -1,7 +1,7 @@
 // Profile screen: avatar header, tappable Saved / Recent / Requests tiles, buying criteria,
 // the advisory desk, and settings-style rows.
 // (The website-style Account Overview layout is saved in docs/website-layout-reference/.)
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -417,7 +417,7 @@ function AdvisoryDeskCard() {
         )}
         {!!wa && (
           <TouchableOpacity style={styles.deskWa} onPress={() => void Linking.openURL(wa)} activeOpacity={0.85} accessibilityRole="button">
-            <Ionicons name="logo-whatsapp" size={17} color={colors.onPrimary} />
+            <Ionicons name="logo-whatsapp" size={17} color={colors.onBrandDeep} />
             <Text style={styles.deskWaText}>WhatsApp</Text>
           </TouchableOpacity>
         )}
@@ -602,14 +602,14 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   desk: { marginTop: 24, padding: 18, gap: 8, borderRadius: 16, backgroundColor: colors.brandDeep },
   deskOnline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.online },
-  deskOnlineText: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onPrimary, opacity: 0.9 },
-  deskTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 25, color: colors.onPrimary },
-  deskBody: { fontSize: 13, lineHeight: 19, fontFamily: fonts.sans, color: colors.onPrimary, opacity: 0.88 },
+  deskOnlineText: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onBrandDeep },
+  deskTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 25, color: colors.onBrandDeep },
+  deskBody: { fontSize: 13, lineHeight: 19, fontFamily: fonts.sans, color: colors.onBrandDeep },
   deskButtons: { flexDirection: 'row', gap: 10, marginTop: 8 },
   deskCall: { flex: 1, height: 46, borderRadius: 12, backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   deskCallText: { fontSize: 15, fontFamily: fonts.sansBold, color: colors.onAccent },
   deskWa: { flex: 1, height: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.onPrimaryLine, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  deskWaText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+  deskWaText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onBrandDeep },
 
   listCard: { paddingHorizontal: 14, paddingVertical: 4 },
   loading: { marginVertical: 28 },

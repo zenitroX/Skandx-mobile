@@ -2,7 +2,7 @@ import { PlatformPressable } from 'expo-router/react-navigation';
 import { Tabs, type BottomTabBarButtonProps } from 'expo-router/tabs';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
 

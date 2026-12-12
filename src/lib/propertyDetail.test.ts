@@ -1,23 +1,6 @@
-import { countdownLabel } from './format';
 import {
-  auctionBadge, keyFacts, pageIndex, possessionLabel, repeatsText, sentenceCase, statedText, verificationChecks,
+  keyFacts, pageIndex, possessionLabel, repeatsText, sentenceCase, statedText, verificationChecks,
 } from './propertyDetail';
-
-describe('auctionBadge', () => {
-  const now = new Date('2026-12-10T06:00:00Z');
-  const at = (iso: string) => auctionBadge(countdownLabel(iso, now));
-  it('reads naturally for each countdown', () => {
-    expect(at('2026-12-18T11:00:00Z')).toBe('Auction in 8 days');
-    expect(at('2026-12-11T08:00:00Z')).toBe('Auction tomorrow');
-    expect(at('2026-12-10T11:00:00Z')).toBe('Auction in 5 h');
-    expect(at('2026-12-10T06:30:00Z')).toBe('Auction within the hour');
-    expect(at('2026-12-09T06:00:00Z')).toBe('Auction ended');
-  });
-  it('returns null without a date', () => {
-    expect(auctionBadge(null)).toBeNull();
-    expect(auctionBadge(countdownLabel(null, now))).toBeNull();
-  });
-});
 
 describe('statedText', () => {
   it('keeps real text, trimmed', () => { expect(statedText('  Anna Nagar ')).toBe('Anna Nagar'); });
