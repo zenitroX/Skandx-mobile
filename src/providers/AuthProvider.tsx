@@ -97,8 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       async resetPassword(email) {
-        // The email links to the web app's reset page today (see brief: add a deep link later if wanted).
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+        // The email link opens the app (skandx://auth/reset-password?code=…), which sets the new password.
+        // Supabase only redirects to URLs on its Auth allow list; otherwise it falls back to the Site URL.
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: Linking.createURL('auth/reset-password'),
+        });
         if (error) throw error;
       },
 

@@ -3,7 +3,7 @@
 // its StyleSheet from useLegacyStyles(makeStyles) instead of a module-level `colors` import.
 import { useMemo } from 'react';
 
-import type { colors as lightColors } from '@/lib/colors';
+import { colors as lightColors } from '@/lib/colors';
 import { useTheme } from './ThemeProvider';
 import type { ThemeColors } from './tokens';
 
@@ -11,6 +11,8 @@ export type LegacyColors = { [K in keyof typeof lightColors]: string };
 
 export function toLegacyColors(c: ThemeColors, dark: boolean): LegacyColors {
   return {
+    // Tokens the bridge does not map (newer ones such as onAccent or brandDeep) keep the light value.
+    ...lightColors,
     primary: c.accent,
     primaryLight: c.accentSoft,
     accent: c.brandAmber,

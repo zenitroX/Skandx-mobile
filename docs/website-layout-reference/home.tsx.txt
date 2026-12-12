@@ -1,0 +1,381 @@
+// Home screen, laid out like the website's home page (skandx-frontend HomeView):
+// hero with search, platform stats, why-SKANDX cards, explore by city, the verified
+// inventory (one card per row), about SKANDX, and the statutory notice.
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { FeaturedCard } from '@/components/FeaturedCard';
+import { StaleNotice } from '@/components/StaleNotice';
+import { StatusBarScrim } from '@/components/StatusBarScrim';
+import { useClosingSoon, useFacets, useSiteSettings, useStats } from '@/hooks/queries';
+import { colors } from '@/lib/colors';
+import { missingConfig } from '@/lib/config';
+import { formatINRCompact, formatIndianNumber } from '@/lib/format';
+import { portalList } from '@/lib/siteSettings';
+import { fonts } from '@/lib/typography';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const SEARCH_FIELDS: { label: string; icon: IconName }[] = [
+  { label: 'Choose state or district', icon: 'location-outline' },
+  { label: 'Property Type', icon: 'home-outline' },
+  { label: 'Budget Range', icon: 'cash-outline' },
+];
+
+const FEATURES: { title: string; desc: string; icon: IconName }[] = [
+  {
+    title: 'Only back-office verified listings',
+    desc: 'Every SARFAESI and DRT notice is manually checked against the issuing bank’s notice before publication.',
+    icon: 'shield-checkmark-outline',
+  },
+  {
+    title: 'Legal title and encumbrance review',
+    desc: 'Structured 8-point diligence covering possession status, survey numbers, municipal dues, and title chain.',
+    icon: 'document-text-outline',
+  },
+  {
+    title: 'Guided EMD and financing support',
+    desc: 'Dedicated advisory on Earnest Money Deposits, site inspections, and official bidding on {portals}.',
+    icon: 'wallet-outline',
+  },
+];
+
+const ABOUT_POINTS = [
+  {
+    title: 'Verification before publication',
+    desc: 'Raw bank notices are never shown unreviewed. Our back-office desk validates reserve prices, survey numbers, and possession status first.',
+  },
+  {
+    title: 'Transparent risk disclosure',
+    desc: 'Symbolic vs. physical possession, pending municipal dues, and title conditions are surfaced plainly alongside every asset.',
+  },
+  {
+    title: 'Statutory portal clarity',
+    desc: 'Bidding occurs exclusively on bank-empanelled portals ({portals}). SKANDX provides diligence and facilitation.',
+  },
+];
+
+const openListings = (params?: Record<string, string>) =>
+  router.push(params ? { pathname: '/(tabs)/listings', params } : '/(tabs)/listings');
+
+/** Open Listings with the filter sheet up. The timestamp makes a repeat tap open it again. */
+const openFilters = () => openListings({ open: 'filters', at: String(Date.now()) });
+
+const count = (n: number | null | undefined) => (n == null ? '—' : formatIndianNumber(n));
+
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const { data: statsRes } = useStats();
+  const { data: closingSoonRes } = useClosingSoon();
+  const { data: facets } = useFacets();
+  const settings = useSiteSettings();
+  const portals = portalList(settings);
+
+  const listings = closingSoonRes?.listings ?? [];
+  const stats = statsRes?.data;
+  const districts = facets?.districts ?? [];
+
+  const statTiles = [
+    { label: 'ASSETS LISTED', value: count(stats?.assets_listed) },
+    { label: 'AUCTIONS TRACKED', value: count(stats?.auctions_tracked) },
+    {
+      label: 'AUCTIONED ASSET VALUE',
+      value: stats?.auctioned_asset_value == null ? '—' : formatINRCompact(stats.auctioned_asset_value),
+    },
+    { label: 'REGISTERED BUYERS', value: count(stats?.registered_buyers) },
+  ];
+
+  return (
+    <View style={styles.screen}>
+      <FlatList
+        data={listings}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ paddingTop: insets.top + 8 }}
+        ListHeaderComponent={
+          <>
+            {__DEV__ && missingConfig.length > 0 && (
+              <View style={styles.configWarn}>
+                <Text style={styles.configWarnTitle}>Dev setup incomplete</Text>
+                <Text style={styles.configWarnText}>
+                  Missing {missingConfig.join(', ')}. Add them to .env.local, then run npx expo start -c.
+                </Text>
+              </View>
+            )}
+
+            {/* Logo bar */}
+            <View style={styles.topBar}>
+              <Text style={styles.logo} accessibilityRole="header">
+                skand<Text style={styles.logoX}>X</Text>
+              </Text>
+              <Pressable
+                style={styles.avatar}
+                onPress={() => router.push('/(tabs)/profile')}
+                accessibilityRole="button"
+                accessibilityLabel="Profile"
+              >
+                <Ionicons name="person-outline" size={19} color={colors.primary} />
+              </Pressable>
+            </View>
+
+            {/* Hero */}
+            <View style={styles.hero}>
+              <Text style={styles.eyebrow}>{'SARFAESI ACT, 2002 & DRT BANK AUCTIONS'}</Text>
+              <Text style={styles.headline}>Institutional discovery for verified Indian bank-auction assets.</Text>
+              <Text style={styles.lead}>
+                Search back-office verified bank properties by state or district, asset category, and reserve budget
+                before bidding on official empanelled portals.
+              </Text>
+            </View>
+
+            {/* Search */}
+            <View style={[styles.card, styles.searchCard]}>
+              {SEARCH_FIELDS.map((field) => (
+                <Pressable key={field.label} style={styles.field} onPress={openFilters} accessibilityRole="button">
+                  <Ionicons name={field.icon} size={17} color={colors.textSecondary} />
+                  <Text style={styles.fieldText}>{field.label}</Text>
+                  <Ionicons name="chevron-down" size={16} color={colors.textTertiary} />
+                </Pressable>
+              ))}
+              <TouchableOpacity style={styles.exploreBtn} onPress={() => openListings()} activeOpacity={0.85}>
+                <Text style={styles.exploreText}>Explore</Text>
+                <Ionicons name="arrow-forward" size={17} color={colors.onPrimary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Platform stats */}
+            <View style={styles.statGrid}>
+              {statTiles.map((tile) => (
+                <View key={tile.label} style={[styles.card, styles.statTile]}>
+                  <Text style={styles.statLabel}>{tile.label}</Text>
+                  <Text style={styles.statValue}>{tile.value}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Why SKANDX */}
+            <View style={styles.stack}>
+              {FEATURES.map((f) => (
+                <View key={f.title} style={[styles.card, styles.feature]}>
+                  <View style={styles.featureHead}>
+                    <Ionicons name={f.icon} size={20} color={colors.primary} />
+                    <Text style={styles.featureTitle}>{f.title}</Text>
+                  </View>
+                  <Text style={styles.body}>{f.desc.replace('{portals}', portals)}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Explore by city */}
+            {districts.length > 0 && (
+              <>
+                <SectionHeader title="Explore by City" action="View all cities" onAction={openFilters} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cityRow}>
+                  {districts.map((d) => (
+                    <TouchableOpacity
+                      key={d}
+                      style={styles.city}
+                      onPress={() => openListings({ district: d })}
+                      activeOpacity={0.85}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Listings in ${d}`}
+                    >
+                      <Ionicons name="location" size={18} color={colors.accent} />
+                      <Text style={styles.cityName} numberOfLines={1}>{d}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </>
+            )}
+
+            <StaleNotice source={closingSoonRes?.source} />
+
+            {/* Verified inventory */}
+            <SectionHeader title="Verified Auction Inventory" action="View all" onAction={() => openListings()} />
+            <Text style={styles.sectionSub}>Current bank-authorized notices cleared by the SKANDX verification desk.</Text>
+          </>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.cardRow}>
+            <FeaturedCard
+              listing={item}
+              onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
+            />
+          </View>
+        )}
+        ListEmptyComponent={<Text style={styles.empty}>No listings yet. Check back soon.</Text>}
+        ListFooterComponent={
+          <>
+            {/* About SKANDX */}
+            <View style={styles.about}>
+              <Text style={[styles.eyebrow, styles.inset]}>ABOUT SKANDX</Text>
+              <Text style={styles.aboutHeading}>Bringing institutional clarity to Indian bank-auction real estate.</Text>
+              <Text style={[styles.body, styles.inset]}>
+                SKANDX is built for buyers, family offices, and institutional investors evaluating distressed assets
+                under the SARFAESI Act, 2002 and Debt Recovery Tribunal (DRT) mandates.
+              </Text>
+              <View style={styles.stack}>
+                {ABOUT_POINTS.map((p) => (
+                  <View key={p.title} style={[styles.card, styles.feature]}>
+                    <Text style={styles.featureTitle}>{p.title}</Text>
+                    <Text style={styles.body}>{p.desc.replace('{portals}', portals)}</Text>
+                  </View>
+                ))}
+              </View>
+              <TouchableOpacity style={styles.readMore} onPress={() => router.push('/about')} hitSlop={8}>
+                <Text style={styles.readMoreText}>Read more about SKANDX</Text>
+                <Ionicons name="arrow-forward" size={15} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Statutory notice (DESIGN.md section 8) */}
+            <Text style={styles.notice}>
+              Statutory notice: SKANDX does not conduct or accept live auction bids. All binding bids and Earnest
+              Money Deposits (EMD) are submitted exclusively on official bank-empanelled portals ({portals}).
+            </Text>
+
+            {/* Room for the floating tab bar */}
+            <View style={{ height: insets.bottom + 96 }} />
+          </>
+        }
+      />
+      <StatusBarScrim />
+    </View>
+  );
+}
+
+function SectionHeader({ title, action, onAction }: { title: string; action: string; onAction(): void }) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <TouchableOpacity style={styles.pill} onPress={onAction} hitSlop={6} accessibilityRole="button">
+        <Text style={styles.pillText}>{action}</Text>
+        <Ionicons name="arrow-forward" size={13} color={colors.textPrimary} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const cardShadow = {
+  backgroundColor: colors.surface,
+  borderRadius: 14,
+  shadowColor: colors.shadow,
+  shadowOpacity: 0.06,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+} as const;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  configWarn: { backgroundColor: colors.errorSoft, padding: 12, margin: 12, borderRadius: 8 },
+  configWarnTitle: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.error },
+  configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
+
+  card: cardShadow,
+
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.textPrimary, letterSpacing: -0.5 },
+  logoX: { color: colors.accent },
+  avatar: { ...cardShadow, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+
+  hero: { paddingHorizontal: 20, paddingTop: 22, gap: 10 },
+  eyebrow: { fontSize: 11, fontFamily: fonts.sansSemi, letterSpacing: 1.4, color: colors.textSecondary },
+  headline: { fontFamily: fonts.serif, fontSize: 31, lineHeight: 36, letterSpacing: -0.5, color: colors.textPrimary },
+  lead: { fontSize: 14, lineHeight: 21, fontFamily: fonts.sans, color: colors.textSecondary },
+
+  searchCard: { marginHorizontal: 16, marginTop: 20, padding: 10, gap: 8 },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 46,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceSubtle,
+  },
+  fieldText: { flex: 1, fontSize: 14, fontFamily: fonts.sans, color: colors.textSecondary },
+  exploreBtn: {
+    height: 46,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  exploreText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, marginTop: 16 },
+  statTile: { width: '48%', flexGrow: 1, padding: 14, gap: 6 },
+  statLabel: { fontSize: 10, fontFamily: fonts.sansSemi, letterSpacing: 0.9, color: colors.textSecondary },
+  statValue: { fontFamily: fonts.serif, fontSize: 24, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+
+  stack: { gap: 12, paddingHorizontal: 16, marginTop: 16 },
+  feature: { padding: 16, gap: 8 },
+  featureHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  featureTitle: { flex: 1, fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+  body: { fontSize: 13, lineHeight: 20, fontFamily: fonts.sans, color: colors.textSecondary },
+
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 20,
+    marginTop: 32,
+  },
+  sectionTitle: { flex: 1, fontFamily: fonts.serif, fontSize: 24, color: colors.textPrimary, letterSpacing: -0.3 },
+  sectionSub: { fontSize: 13, lineHeight: 19, fontFamily: fonts.sans, color: colors.textSecondary, paddingHorizontal: 20, marginTop: 6, marginBottom: 14 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceHover,
+  },
+  pillText: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textPrimary },
+
+  cityRow: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4, gap: 10 },
+  city: {
+    width: 132,
+    height: 96,
+    borderRadius: 14,
+    padding: 12,
+    justifyContent: 'space-between',
+    backgroundColor: colors.primary,
+  },
+  cityName: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+
+  cardRow: { paddingHorizontal: 16, marginBottom: 16 },
+  empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 24, marginBottom: 8 },
+
+  about: { marginTop: 20 },
+  inset: { paddingHorizontal: 20 },
+  aboutHeading: {
+    fontFamily: fonts.serif,
+    fontSize: 24,
+    lineHeight: 30,
+    color: colors.textPrimary,
+    paddingHorizontal: 20,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  readMore: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, marginTop: 16 },
+  readMoreText: { fontSize: 14, fontFamily: fonts.sansMedium, color: colors.textPrimary },
+
+  notice: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: fonts.sans,
+    color: colors.textSecondary,
+    marginHorizontal: 16,
+    marginTop: 24,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+  },
+});

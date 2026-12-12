@@ -1,224 +1,117 @@
-// A listing in a list. Pressing it tilts it toward the finger with perspective, presses it down
-// (scale and a smaller shadow) and springs back; the first time a card appears it fades in and
-// rises a little. Its photo carries a shared transition tag so it grows into the detail gallery.
-// All motion runs in gesture worklets / animated styles on the UI thread.
+// Listing card for the Listings tab, in the same style as the Home card: photo, then the name
+// and reserve price, then place and days to the auction. Save and share sit on the photo.
+// The whole card opens the property page, where the advisor and bidding buttons are.
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { memo, useEffect } from 'react';
-import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
-import Animated, {
-  useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming,
-} from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { router } from 'expo-router';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { flags } from '@/lib/flags';
-import { countdownLabel, formatINRCompact, titleCase } from '@/lib/format';
+import { useToggleSaved, useWatchlistIds } from '@/hooks/queries';
+import { colors } from '@/lib/colors';
+import { auctionStatus } from '@/lib/display';
+import { formatINRCompact } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
-import { photoTag, softSpring } from '@/lib/sharedTransition';
+import { shareListing } from '@/lib/share';
 import { fonts } from '@/lib/typography';
-import { ThemedText, useTheme, useThemeColorStyle, type ThemeColorMap } from '@/theme';
-import { LikeButton } from './LikeButton';
-import { PHOTO_BLURHASH } from './photoPlaceholder';
+import { useAuth } from '@/providers/AuthProvider';
+import { PlaceholderImage } from './PlaceholderImage';
 
-export interface ListingCardProps {
+interface Props {
   listing: Listing;
-  /** Screen scope for the shared photo tag (e.g. 'home', 'search'); see photoTag(). */
-  scope: string;
-  onPress(listing: Listing, tag: string): void;
-  liked: boolean;
-  onLikeChange(listing: Listing, next: boolean): void;
-  /** Shorter photo, for dense lists. */
-  compact?: boolean;
-  /** Position in the list; staggers the very first entrance slightly. */
-  index?: number;
+  onPress(): void;
 }
 
-// Cards that already played their entrance (per screen), so scrolling back up does not replay it.
-const entered = new Set<string>();
+export function ListingCard({ listing, onPress }: Props) {
+  const { user } = useAuth();
+  const { data: savedIds } = useWatchlistIds();
+  const toggleSaved = useToggleSaved();
+  const saved = !!savedIds?.includes(listing.id);
 
-const CARD_COLORS: ThemeColorMap = { backgroundColor: 'surface', shadowColor: 'shadow' };
-const TILT_DEG = 5;
+  function onSave() {
+    if (!user) { router.push('/auth/sign-in'); return; }
+    toggleSaved.mutate({ propertyId: listing.id, save: !saved });
+  }
 
-function ListingCardBase({ listing, scope, onPress, liked, onLikeChange, compact = false, index = 0 }: ListingCardProps) {
-  const { colors, name } = useTheme();
-  const reduced = useReducedMotion();
-  const surface = useThemeColorStyle(CARD_COLORS);
-  const tag = photoTag(scope, listing.id);
-  const photoHeight = compact ? 130 : 180;
-
-  // Press depth and tilt.
-  const pressed = useSharedValue(0);
-  const tiltX = useSharedValue(0);
-  const tiltY = useSharedValue(0);
-  const width = useSharedValue(1);
-  const height = useSharedValue(1);
-
-  // Entrance: runs when a (possibly recycled) cell shows a listing for the first time.
-  const enterKey = `${scope}:${listing.id}`;
-  const appear = useSharedValue(entered.has(enterKey) || !flags.scrollMotion || reduced ? 1 : 0);
-  useEffect(() => {
-    if (entered.has(enterKey) || !flags.scrollMotion || reduced) {
-      appear.value = 1;
-      return;
-    }
-    entered.add(enterKey);
-    appear.value = 0;
-    appear.value = withDelay(Math.min(index, 4) * 60, withTiming(1, { duration: 420 }));
-  }, [enterKey, index, appear, reduced]);
-
-  const open = () => onPress(listing, tag);
-
-  const tap = useTapGesture({
-    maxDistance: 12,
-    onBegin: (e) => {
-      'worklet';
-      if (!flags.scrollMotion) return;
-      // Tilt toward the finger: top/bottom rotates X, left/right rotates Y.
-      tiltX.value = -((e.y / height.value) - 0.5) * 2 * TILT_DEG;
-      tiltY.value = ((e.x / width.value) - 0.5) * 2 * TILT_DEG;
-      // A short delay so a scroll that starts on the card never shows the press.
-      pressed.value = withDelay(50, withSpring(1, { damping: 18, stiffness: 320 }));
-    },
-    onActivate: () => {
-      'worklet';
-      scheduleOnRN(open);
-    },
-    onFinalize: () => {
-      'worklet';
-      pressed.value = withSpring(0, { damping: 13, stiffness: 200 });
-    },
-  });
-
-  const cardStyle = useAnimatedStyle(() => {
-    const p = pressed.value;
-    const a = appear.value;
-    return {
-      opacity: a,
-      shadowOpacity: 0.1 - 0.06 * p,
-      shadowRadius: 14 - 8 * p,
-      elevation: 5 - 3 * p,
-      transform: [
-        { perspective: 900 },
-        { translateY: (1 - a) * 18 },
-        { scale: 1 - 0.035 * p },
-        { rotateX: `${tiltX.value * p}deg` },
-        { rotateY: `${tiltY.value * p}deg` },
-      ],
-    };
-  });
-
-  const onLayout = (e: LayoutChangeEvent) => {
-    width.value = e.nativeEvent.layout.width || 1;
-    height.value = e.nativeEvent.layout.height || 1;
-  };
-
-  const countdown = countdownLabel(listing.auctionDate);
-  const ended = countdown === 'Ended';
-  const drop = listing.priceDropPercentage != null && listing.priceDropPercentage > 0 ? Math.round(listing.priceDropPercentage) : null;
+  // "In 2 days", "In 10 days", "Today" or "Auction closed", counted in Indian calendar days.
+  const auction = auctionStatus(listing.auctionDate)?.text ?? 'To be announced';
 
   return (
-    <GestureDetector gesture={tap}>
-      <Animated.View
-        style={[styles.card, surface, cardStyle]}
-        onLayout={onLayout}
-        accessibilityRole="button"
-        accessibilityLabel={`${listing.title}, ${formatINRCompact(listing.reservePrice)}`}
-      >
-        <View style={[styles.photoClip, { height: photoHeight }]}>
-          {/* Keyed by listing so a recycled cell registers the new tag (Reanimated only re-registers on mount). */}
-          <Animated.View
-            key={listing.id}
-            style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceSunken }]}
-            sharedTransitionTag={flags.photoTransition ? tag : undefined}
-            sharedTransitionStyle={flags.photoTransition ? softSpring : undefined}
+    <TouchableOpacity onPress={onPress} style={styles.shadow} activeOpacity={0.9} accessibilityRole="button">
+      <View style={styles.card}>
+        {listing.hasRealImages ? (
+          <Image source={{ uri: listing.images[0] }} style={styles.image} contentFit="cover" recyclingKey={listing.id} />
+        ) : (
+          <PlaceholderImage style={styles.image} />
+        )}
+
+        {/* On the photo: save and share as round glass buttons */}
+        <View style={styles.overlayRight}>
+          <TouchableOpacity
+            onPress={onSave}
+            style={styles.glassBtn}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? 'Remove from saved' : 'Save property'}
+            accessibilityState={{ selected: saved }}
           >
-            {listing.hasRealImages ? (
-              <Image
-                source={{ uri: listing.images[0] }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                placeholder={{ blurhash: PHOTO_BLURHASH[name] }}
-                placeholderContentFit="cover"
-                transition={220}
-                cachePolicy="memory-disk"
-                recyclingKey={listing.id}
-                accessible={false}
-              />
-            ) : (
-              <NoPhoto />
-            )}
-          </Animated.View>
-          <View style={styles.badges} pointerEvents="none">
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{titleCase(listing.typeBucket)}</Text>
-            </View>
-          </View>
-          <LikeButton
-            liked={liked}
-            onChange={(next) => onLikeChange(listing, next)}
-            blocks={tap}
-            style={styles.like}
-          />
+            <Ionicons name={saved ? 'heart' : 'heart-outline'} size={20} color={saved ? colors.heart : colors.textPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => void shareListing(listing)}
+            style={styles.glassBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Share property"
+          >
+            <Ionicons name="share-social-outline" size={19} color={colors.textPrimary} />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.body}>
-          <ThemedText style={styles.title} numberOfLines={1}>
-            {listing.title}
-          </ThemedText>
-          <ThemedText style={styles.location} tone="textMuted" numberOfLines={1}>
-            {listing.locationLine || '—'}
-          </ThemedText>
-          <View style={styles.footer}>
-            <ThemedText style={styles.price}>{formatINRCompact(listing.reservePrice)}</ThemedText>
-            {drop != null && (
-              <ThemedText style={styles.drop} tone="warningText">
-                ↓ {drop}%
-              </ThemedText>
-            )}
-            {!!countdown && (
-              <ThemedText style={styles.countdown} tone={ended ? 'textFaint' : 'accent'}>
-                {countdown}
-              </ThemedText>
-            )}
+          <View style={styles.titleRow}>
+            <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
+            <Text style={styles.price}>
+              {listing.reservePrice != null ? formatINRCompact(listing.reservePrice) : 'On request'}
+            </Text>
+          </View>
+          <View style={styles.metaLine}>
+            <View style={styles.place}>
+              <Ionicons name="location" size={15} color={colors.primary} />
+              <Text style={styles.metaText} numberOfLines={1}>{listing.locationLine || 'Location as per notice'}</Text>
+            </View>
+            <View style={styles.date}>
+              <Ionicons name="calendar" size={15} color={colors.accentDeep} />
+              <Text style={[styles.metaText, styles.dateText]}>{auction}</Text>
+            </View>
           </View>
         </View>
-      </Animated.View>
-    </GestureDetector>
+      </View>
+    </TouchableOpacity>
   );
 }
-
-/** Shown when the bank has not released photos; clearly not a picture of the property. */
-function NoPhoto() {
-  return (
-    <View style={styles.noPhoto}>
-      <ThemedText style={styles.noPhotoText} tone="textFaint">
-        No photos yet
-      </ThemedText>
-    </View>
-  );
-}
-
-export const ListingCard = memo(ListingCardBase);
 
 const styles = StyleSheet.create({
-  card: {
-    marginHorizontal: 16,
-    marginVertical: 8,
-    borderRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
+  // The shadow sits on an outer view: iOS clips shadows on a view with overflow hidden.
+  shadow: {
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
-  photoClip: { borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
-  badges: { position: 'absolute', left: 12, top: 12, flexDirection: 'row', gap: 6 },
-  badge: { backgroundColor: 'rgba(11,17,30,0.55)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { fontSize: 11, fontFamily: fonts.sansSemi, color: '#FFFFFF' },
-  like: { position: 'absolute', right: 4, top: 4 },
-  body: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
-  title: { fontSize: 15, fontFamily: fonts.sansSemi },
-  location: { fontSize: 12.5, fontFamily: fonts.sans, marginTop: 3 },
-  footer: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
-  price: { fontSize: 17, fontFamily: fonts.sansBold },
-  drop: { fontSize: 12, fontFamily: fonts.sansSemi },
-  countdown: { fontSize: 12, fontFamily: fonts.sansMedium, marginLeft: 'auto' },
-  noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  noPhotoText: { fontSize: 12, fontFamily: fonts.sansMedium },
+  card: { borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
+  image: { width: '100%', aspectRatio: 16 / 10, height: undefined },
+  overlayRight: { position: 'absolute', top: 12, right: 12, flexDirection: 'row', gap: 8 },
+  glassBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.glassSolid, alignItems: 'center', justifyContent: 'center' },
+
+  body: { paddingHorizontal: 16, paddingVertical: 14, gap: 6 },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  title: { flex: 1, fontFamily: fonts.serif, fontSize: 17, color: colors.textPrimary },
+  price: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  // Place and auction date share one line: the place shortens with "…", the date stays whole.
+  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  place: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  date: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metaText: { flexShrink: 1, fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary },
+  dateText: { fontVariant: ['tabular-nums'] },
 });

@@ -57,6 +57,26 @@ describe('mapListing', () => {
     expect(l.locationLine).toBe('Anna Nagar, Chennai, Tamil Nadu');
   });
 
+  it('drops repeated and placeholder place names from the location line', () => {
+    const l = mapListing({
+      ...base,
+      village_or_locality: 'No.74 Thuvarasi Village, Chennai, Tamil Nadu',
+      taluk: 'Unknown',
+      district: 'chennai',
+      state: 'Tamil Nadu',
+    } as unknown as ApiListing);
+    expect(l.locationLine).toBe('No.74 Thuvarasi Village, Chennai, Tamil Nadu');
+  });
+
+  it('marks published listings as verified', () => {
+    const published = mapListing({ ...base, publication_status: 'PUBLISHED' } as unknown as ApiListing);
+    const pending = mapListing({ ...base, publication_status: null, review_status: 'PENDING' } as unknown as ApiListing);
+    const reviewedOnly = mapListing({ ...base, publication_status: null, review_status: 'PUBLISHED' } as unknown as ApiListing);
+    expect(published.verified).toBe(true);
+    expect(pending.verified).toBe(false);
+    expect(reviewedOnly.verified).toBe(true);
+  });
+
   it('parses JSON-encoded string arrays and object entries', () => {
     const l = mapListing({
       ...base,

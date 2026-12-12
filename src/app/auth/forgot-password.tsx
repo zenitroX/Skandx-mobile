@@ -27,7 +27,7 @@ export default function ForgotPasswordScreen() {
         <Text style={styles.title}>Reset your password</Text>
         {sent ? (
           <>
-            <Text style={styles.sent}>Reset link sent to {email}. The link opens the SKANDX website — set a new password there, then sign in here.</Text>
+            <Text style={styles.sent}>Reset link sent to {email}. Open the email on this phone: the link opens SKANDX, where you can set a new password.</Text>
             <TouchableOpacity onPress={() => router.replace('/auth/sign-in')} style={styles.btn}><Text style={styles.btnText}>Back to sign in</Text></TouchableOpacity>
           </>
         ) : (
