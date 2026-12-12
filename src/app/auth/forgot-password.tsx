@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function ForgotPasswordScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { resetPassword } = useAuth();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,7 +44,7 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   inner: { padding: 24 },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 20 },

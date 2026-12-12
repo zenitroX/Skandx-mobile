@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 import { mapListing, type Listing } from '@/lib/listing';
@@ -23,9 +23,11 @@ export const queryKeys = {
   recent: (uid?: string) => ['recently-viewed', uid] as const,
 };
 
-export function useAuctionList(filters: AuctionFilters) {
+/** keepPrevious: show the last results while new filters load (live search and the price slider). */
+export function useAuctionList(filters: AuctionFilters, opts?: { keepPrevious?: boolean }) {
   return useInfiniteQuery({
     queryKey: queryKeys.auctions(filters),
+    placeholderData: opts?.keepPrevious ? keepPreviousData : undefined,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => api.listAuctions({ ...filters, page: pageParam, limit: PAGE_SIZE }, signal),
     getNextPageParam: (last, _all, lastPage) => {

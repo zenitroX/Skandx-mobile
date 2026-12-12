@@ -102,6 +102,9 @@ export default function TabLayout() {
           ),
         }}
       />
+      {/* Main's Search and Explore screens stay in the app but are not tabs in this design. */}
+      <Tabs.Screen name="search" options={{ href: null }} />
+      <Tabs.Screen name="explore" options={{ href: null }} />
     </Tabs>
   );
 }

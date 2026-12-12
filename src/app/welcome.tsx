@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { markOnboarded } from '@/lib/onboarding';
 import { fonts } from '@/lib/typography';
 
@@ -31,6 +31,8 @@ const SLIDES: { icon: IconName; title: string; body: string }[] = [
 ];
 
 export default function WelcomeScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { width } = useWindowDimensions();
   const listRef = useRef<FlatList>(null);
   const [index, setIndex] = useState(0);
@@ -38,7 +40,10 @@ export default function WelcomeScreen() {
 
   async function finish() {
     await markOnboarded();
-    router.replace('/(tabs)/');
+    // The welcome is opened on top of the tabs (by the intro or the launch sequence), so going
+    // back reveals them; replace is only for a stack where it is the first screen.
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/');
   }
 
   function goTo(i: number) {
@@ -107,7 +112,7 @@ export default function WelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   topRow: { height: 56, paddingHorizontal: 20, justifyContent: 'center' },
   backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

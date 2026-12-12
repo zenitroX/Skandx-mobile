@@ -34,3 +34,15 @@ export function parsePhone(input: string): ParsedPhone {
   if (!/^[6-9]/.test(digits)) return { valid: false, e164: raw, error: 'Indian mobile numbers start with 6, 7, 8 or 9' };
   return { valid: true, e164: `+91${digits}` };
 }
+
+/**
+ * Indian mobile numbers only. Accepts 10 digits, or the same with a +91 or 0 prefix
+ * (spaces and dashes allowed), and returns "+91XXXXXXXXXX". Foreign numbers are rejected.
+ */
+export function parseIndianMobile(input: string): ParsedPhone {
+  const parsed = parsePhone(input);
+  if (parsed.valid && !parsed.e164.startsWith('+91')) {
+    return { valid: false, e164: (input ?? '').trim(), error: 'Enter an Indian mobile number' };
+  }
+  return parsed;
+}

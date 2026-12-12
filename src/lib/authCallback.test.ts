@@ -1,0 +1,32 @@
+import { parseAuthCallback } from './authCallback';
+
+describe('parseAuthCallback', () => {
+  it('reads the PKCE code from a custom-scheme link', () => {
+    expect(parseAuthCallback('skandx://auth/callback?code=abc-123')).toEqual({ code: 'abc-123', error: undefined });
+  });
+
+  it('reads the code from an Expo Go link', () => {
+    expect(parseAuthCallback('exp://192.168.1.10:8081/--/auth/callback?code=xyz')).toEqual({ code: 'xyz', error: undefined });
+  });
+
+  it('prefers error_description and decodes it', () => {
+    expect(
+      parseAuthCallback('skandx://auth/callback?error=access_denied&error_description=User+cancelled%20the%20login'),
+    ).toEqual({ code: undefined, error: 'User cancelled the login' });
+  });
+
+  it('reads errors from the fragment', () => {
+    expect(parseAuthCallback('skandx://auth/callback#error=server_error&error_code=500')).toEqual({
+      code: undefined,
+      error: 'server_error',
+    });
+  });
+
+  it('returns nothing for a link without parameters', () => {
+    expect(parseAuthCallback('skandx://auth/callback')).toEqual({ code: undefined, error: undefined });
+  });
+
+  it('keeps malformed escapes as they are', () => {
+    expect(parseAuthCallback('skandx://auth/callback?code=%E0%A4%A').code).toBe('%E0%A4%A');
+  });
+});

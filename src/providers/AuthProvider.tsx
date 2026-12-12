@@ -3,7 +3,8 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { supabase } from '@/lib/supabase';
+import { parseAuthCallback } from '@/lib/authCallback';
+import { exchangeCodeOnce, supabase } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -13,7 +14,8 @@ export const AUTH_REDIRECT_URL = Linking.createURL('auth/callback');
 export interface ProfileMetadata {
   full_name?: string;
   phone?: string;
-  city?: string;
+  /** Preferred city or district (shared with the web app). null removes it. */
+  city?: string | null;
   preferred_asset_type?: string;
   budget?: string;
   [key: string]: unknown;
@@ -86,13 +88,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_REDIRECT_URL);
         if (result.type !== 'success') return false;
 
-        const { queryParams } = Linking.parse(result.url);
-        const errorDescription = queryParams?.error_description;
-        if (errorDescription) throw new Error(String(errorDescription));
-        const code = queryParams?.code;
+        const { code, error: callbackError } = parseAuthCallback(result.url);
+        if (callbackError) throw new Error(callbackError);
         if (!code) throw new Error('Google sign-in did not return a code.');
-        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(String(code));
-        if (exchangeError) throw exchangeError;
+        // Shared with the auth/callback route, which can receive the same link on Android.
+        await exchangeCodeOnce(code);
         return true;
       },
 

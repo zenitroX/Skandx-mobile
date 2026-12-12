@@ -54,6 +54,23 @@ export const supabase = createClient(
   },
 );
 
+const codeExchanges = new Map<string, Promise<void>>();
+
+/**
+ * Exchanges a Google sign-in (PKCE) code for a session exactly once. On Android the redirect
+ * reaches both the auth session and the auth/callback route; a code can only be used once.
+ */
+export function exchangeCodeOnce(code: string): Promise<void> {
+  let pending = codeExchanges.get(code);
+  if (!pending) {
+    pending = supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+      if (error) throw error;
+    });
+    codeExchanges.set(code, pending);
+  }
+  return pending;
+}
+
 // Refresh tokens only while the app is in the foreground.
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {
