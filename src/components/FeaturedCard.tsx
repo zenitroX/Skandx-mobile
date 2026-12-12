@@ -11,19 +11,21 @@ import { formatINRCompact } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import { fonts } from '@/lib/typography';
 import { PlaceholderImage } from './PlaceholderImage';
+import { SamplePhotoTag } from './SamplePhotoTag';
 
 export function FeaturedCard({ listing, onPress }: { listing: Listing; onPress(): void }) {
   // "In 2 days", "In 10 days", "Today" or "Auction closed", counted in Indian calendar days.
   const auction = auctionStatus(listing.auctionDate)?.text ?? 'To be announced';
 
   return (
-    <TouchableOpacity onPress={onPress} style={styles.shadow} activeOpacity={0.9} accessibilityRole="button">
+    <TouchableOpacity onPress={onPress} style={styles.outer} activeOpacity={0.9} accessibilityRole="button">
       <View style={styles.card}>
-        {listing.hasRealImages ? (
+        {listing.hasPhotos ? (
           <Image source={{ uri: listing.images[0] }} style={styles.image} contentFit="cover" recyclingKey={listing.id} />
         ) : (
           <PlaceholderImage style={styles.image} />
         )}
+        {listing.samplePhotos && <SamplePhotoTag />}
 
         <View style={styles.body}>
           <View style={styles.titleRow}>
@@ -50,14 +52,9 @@ export function FeaturedCard({ listing, onPress }: { listing: Listing; onPress()
 }
 
 const styles = StyleSheet.create({
-  shadow: {
+  outer: {
     borderRadius: 16,
     backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.07,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
   card: { borderRadius: 16, overflow: 'hidden' },
   image: { width: '100%', aspectRatio: 16 / 10, height: undefined },

@@ -215,21 +215,16 @@ export default function AdvisorScreen() {
   );
 }
 
-const cardShadow = {
+const cardSurface = {
   backgroundColor: colors.surface,
   borderRadius: 16,
-  shadowColor: colors.shadow,
-  shadowOpacity: 0.06,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 3 },
-  elevation: 2,
 } as const;
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   inner: { padding: 16, paddingBottom: 32 },
-  card: { ...cardShadow, padding: 16, marginBottom: 14, gap: 12 },
+  card: { ...cardSurface, padding: 16, marginBottom: 14, gap: 12 },
 
   propTitle: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 25, color: colors.textPrimary },
   propPlace: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -284,7 +279,7 @@ const styles = StyleSheet.create({
   messageField: { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' },
   legalField: { backgroundColor: colors.surface },
 
-  agreement: { backgroundColor: colors.warningSoft, shadowOpacity: 0, elevation: 0 },
+  agreement: { backgroundColor: colors.warningSoft },
   agreementTitle: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.warningText },
   agreementText: { fontSize: 13, lineHeight: 20, fontFamily: fonts.sans, color: colors.warningText },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },

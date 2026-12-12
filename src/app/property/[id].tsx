@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PlaceholderImage } from '@/components/PlaceholderImage';
+import { SamplePhotoTag } from '@/components/SamplePhotoTag';
 import { StaleNotice } from '@/components/StaleNotice';
 import { TypeBadge } from '@/components/TypeBadge';
 import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
@@ -170,7 +171,7 @@ export default function PropertyDetailScreen() {
       >
         <StaleNotice source={data?.source} />
 
-        <Gallery images={l.images} badge={auctionBadge(countdown)} ended={countdown === 'Ended'} />
+        <Gallery images={l.images} sample={l.samplePhotos} badge={auctionBadge(countdown)} ended={countdown === 'Ended'} />
 
         {/* Title block */}
         <View style={styles.header}>
@@ -356,7 +357,7 @@ export default function PropertyDetailScreen() {
   );
 }
 
-function Gallery({ images, badge, ended }: { images: string[]; badge: string | null; ended: boolean }) {
+function Gallery({ images, sample, badge, ended }: { images: string[]; sample: boolean; badge: string | null; ended: boolean }) {
   const { width: windowWidth } = useWindowDimensions();
   const [width, setWidth] = useState(windowWidth - H_PAD * 2);
   const [index, setIndex] = useState(0);
@@ -394,6 +395,8 @@ function Gallery({ images, badge, ended }: { images: string[]; badge: string | n
           <Text style={[styles.glassText, !ended && styles.glassTextActive]}>{badge}</Text>
         </View>
       )}
+      {/* Top-left holds the auction badge, so the tag sits bottom-left here. */}
+      {sample && <SamplePhotoTag style={{ top: undefined, bottom: 12 }} />}
       {images.length > 1 && (
         <View style={[styles.glassPill, styles.pillBottomRight]}>
           <Ionicons name="images-outline" size={14} color={colors.textPrimary} />
@@ -544,14 +547,6 @@ function ErrorState({ notFound, retrying, onRetry }: { notFound: boolean; retryi
   );
 }
 
-const cardShadow = {
-  shadowColor: colors.shadow,
-  shadowOpacity: 0.06,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 3 },
-  elevation: 2,
-} as const;
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingTop: 8 },
@@ -629,9 +624,8 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 16,
     backgroundColor: colors.surface,
-    ...cardShadow,
   },
-  cardWarning: { backgroundColor: colors.warningSoft, shadowOpacity: 0, elevation: 0 },
+  cardWarning: { backgroundColor: colors.warningSoft },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   cardTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary },
   cardTitleWarning: { color: colors.warningText },
@@ -731,11 +725,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 12,
   },
   barButtons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   barPrice: { flex: 1, minWidth: 0 },

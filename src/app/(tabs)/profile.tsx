@@ -289,7 +289,7 @@ function WatchRow({ listing, trailing }: { listing: Listing; trailing?: ReactNod
 
   return (
     <TouchableOpacity style={styles.row} onPress={() => openProperty(listing)} activeOpacity={0.8}>
-      {listing.hasRealImages ? (
+      {listing.hasPhotos ? (
         <Image source={{ uri: listing.images[0] }} style={styles.thumb} contentFit="cover" recyclingKey={listing.id} />
       ) : (
         <View style={[styles.thumb, styles.thumbEmpty]}>
@@ -384,21 +384,16 @@ function Empty({ text }: { text: string }) {
   return <Text style={styles.empty}>{text}</Text>;
 }
 
-const cardShadow = {
+const cardSurface = {
   backgroundColor: colors.surface,
   borderRadius: 16,
-  shadowColor: colors.shadow,
-  shadowOpacity: 0.06,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 3 },
-  elevation: 2,
 } as const;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   content: { paddingHorizontal: 16 },
-  card: cardShadow,
+  card: cardSurface,
 
   hero: { alignItems: 'center', gap: 6, paddingBottom: 6 },
   ring: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
@@ -423,7 +418,7 @@ const styles = StyleSheet.create({
   softBtnText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.primary },
 
   tiles: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  tile: { ...cardShadow, flex: 1, alignItems: 'center', gap: 2, paddingVertical: 14 },
+  tile: { ...cardSurface, flex: 1, alignItems: 'center', gap: 2, paddingVertical: 14 },
   tileOn: { backgroundColor: colors.primaryLight },
   tileCount: { fontFamily: fonts.serif, fontSize: 22, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   tileCountOn: { color: colors.primary },

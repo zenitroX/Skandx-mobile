@@ -31,19 +31,21 @@ describe('mapListing', () => {
     expect(l.routeKey).toBe('villa-chennai');
   });
 
-  it('never substitutes stock photos: only http(s) URLs survive', () => {
+  it('keeps only http(s) photo URLs, without repeats', () => {
     const l = mapListing({
       ...base,
       images: [{ url: 'https://cdn.example/a.jpg' }, 'javascript:alert(1)', 'ftp://x/y.png', 'https://cdn.example/a.jpg'],
     } as unknown as ApiListing);
     expect(l.images).toEqual(['https://cdn.example/a.jpg']);
-    expect(l.hasRealImages).toBe(true);
+    expect(l.hasPhotos).toBe(true);
+    expect(l.samplePhotos).toBe(false);
   });
 
-  it('reports no images when none are real', () => {
+  it('reports no photos when there are none', () => {
     const l = mapListing({ ...base, images: '[]' } as unknown as ApiListing);
     expect(l.images).toEqual([]);
-    expect(l.hasRealImages).toBe(false);
+    expect(l.hasPhotos).toBe(false);
+    expect(l.samplePhotos).toBe(false);
   });
 
   it('builds the location line without repeating a taluk equal to the locality', () => {
@@ -57,14 +59,23 @@ describe('mapListing', () => {
     expect(l.locationLine).toBe('Anna Nagar, Chennai, Tamil Nadu');
   });
 
-  it('drops stock photos the backend fills in, leaving the listing without real images', () => {
+  it('prefers real photos and drops stock ones when both exist', () => {
     const l = mapListing({
       ...base,
       images: ['https://images.unsplash.com/photo-1?w=800', 'https://cdn.example/real.jpg'],
     } as unknown as ApiListing);
     expect(l.images).toEqual(['https://cdn.example/real.jpg']);
-    const stockOnly = mapListing({ ...base, images: ['https://images.unsplash.com/photo-2'] } as unknown as ApiListing);
-    expect(stockOnly.hasRealImages).toBe(false);
+    expect(l.samplePhotos).toBe(false);
+  });
+
+  it('falls back to stock photos, marked as samples, when there are no real ones', () => {
+    const l = mapListing({
+      ...base,
+      images: ['https://images.unsplash.com/photo-2', 'https://images.pexels.com/photos/3/x.jpg'],
+    } as unknown as ApiListing);
+    expect(l.images).toHaveLength(2);
+    expect(l.hasPhotos).toBe(true);
+    expect(l.samplePhotos).toBe(true);
   });
 
   it('removes repeated and Unknown segments from the location line', () => {

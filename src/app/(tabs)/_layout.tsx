@@ -42,8 +42,8 @@ export default function TabLayout() {
         // Like the website, each tab draws its own logo or serif page title (and the
         // status-bar inset) instead of a navigation title bar.
         headerShown: false,
-        // Floating, rounded tab bar in the deep navy. The fill is opaque, so the shadow
-        // follows the rounded shape and nothing shows through behind it.
+        // Floating, rounded tab bar in the deep navy. The fill is opaque, so nothing shows
+        // through behind it.
         tabBarButton: (props) => <TabButton {...props} />,
         tabBarStyle: {
           position: 'absolute',
@@ -61,11 +61,8 @@ export default function TabLayout() {
           borderRadius: BAR_RADIUS,
           borderTopWidth: 0,
           backgroundColor: colors.brandDeep,
-          shadowColor: colors.shadow,
-          shadowOpacity: 0.22,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 8,
+          // No shadow: the navigator adds elevation 8 by default.
+          elevation: 0,
         },
         tabBarItemStyle: {
           margin: ITEM_INSET,

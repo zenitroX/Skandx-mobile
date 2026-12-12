@@ -1,6 +1,5 @@
 // Root layout: providers (gestures, theme, data, auth), the root stack, and the launch sequence
 // (hides the splash and opens the welcome screen for a new user).
-import '@/lib/polyfills';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import {

@@ -45,9 +45,11 @@ export interface Listing {
   reviewStatus: string | null;
   verification: VerificationDimensions | null;
   riskDisclosures: string[];
-  /** Real photos only (http/https). Empty when the listing has none. */
+  /** Photo URLs (http/https): the real ones, or stock pictures when there are no real ones. */
   images: string[];
-  hasRealImages: boolean;
+  hasPhotos: boolean;
+  /** The photos are stock pictures, not the property: show the "Sample photo" tag. */
+  samplePhotos: boolean;
   beds: number | null;
   baths: number | null;
   furnishing: string | null;
@@ -152,8 +154,7 @@ function httpUrls(value: unknown): string[] {
   return parsed
     .map((item) => (typeof item === 'string' ? item : (item as { url?: unknown })?.url))
     .filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
-    .map((u) => u.trim())
-    .filter((u) => !STOCK_PHOTO.test(u));
+    .map((u) => u.trim());
 }
 
 function objectOrNull<T>(value: unknown): T | null {
@@ -166,6 +167,10 @@ export function mapListing(raw: ApiListing): Listing {
   let images = httpUrls(raw.images);
   if (images.length === 0) images = httpUrls(metadata.images);
   images = Array.from(new Set(images));
+  // Real photos win; stock pictures are only a fallback, tagged "Sample photo" on screen.
+  const realImages = images.filter((u) => !STOCK_PHOTO.test(u));
+  const samplePhotos = realImages.length === 0 && images.length > 0;
+  if (!samplePhotos) images = realImages;
 
   const locality = str(raw.village_or_locality);
   const taluk = str(raw.taluk);
@@ -214,7 +219,8 @@ export function mapListing(raw: ApiListing): Listing {
     verification: objectOrNull<VerificationDimensions>(raw.verification_dimensions),
     riskDisclosures: stringArray(raw.risk_disclosures),
     images,
-    hasRealImages: images.length > 0,
+    hasPhotos: images.length > 0,
+    samplePhotos,
     beds: toNumber(raw.beds),
     baths: toNumber(raw.baths),
     furnishing: str(raw.furnishing),
