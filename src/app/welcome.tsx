@@ -16,7 +16,7 @@ const SLIDES: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'business-outline',
     title: 'Find bank auction properties',
-    body: 'Homes, plots and offices from banks across Tamil Nadu, in one place.',
+    body: 'Homes, plots and offices from bank auction notices, in one place.',
   },
   {
     icon: 'document-text-outline',
@@ -40,7 +40,7 @@ export default function WelcomeScreen() {
 
   async function finish() {
     await markOnboarded();
-    // The welcome is opened on top of the tabs (by the intro or the launch sequence), so going
+    // The welcome is opened on top of the tabs (by the launch sequence), so going
     // back reveals them; replace is only for a stack where it is the first screen.
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)/');

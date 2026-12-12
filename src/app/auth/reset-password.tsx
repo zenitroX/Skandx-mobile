@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthField } from '@/components/AuthField';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '@/lib/password';
 import { supabase } from '@/lib/supabase';
 import { fonts } from '@/lib/typography';
@@ -41,6 +41,8 @@ function messageOf(e: unknown, fallback: string): string {
 }
 
 export default function ResetPasswordScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const params = useLocalSearchParams<{ code?: Param; error?: Param; error_description?: Param }>();
   const code = Array.isArray(params.code) ? params.code[0] : params.code;
   const paramError = firstParam(params.error_description) ?? firstParam(params.error);
@@ -187,7 +189,7 @@ export default function ResetPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   inner: { flexGrow: 1, padding: 24, paddingTop: 56, paddingBottom: 32 },

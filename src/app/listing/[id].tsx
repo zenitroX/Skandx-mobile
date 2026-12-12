@@ -14,6 +14,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { DetailHeader, HEADER_DISC } from '@/components/DetailHeader';
 import { EnquiryForm } from '@/components/EnquiryForm';
 import { LikeButton } from '@/components/LikeButton';
 import { PhotoGallery } from '@/components/PhotoGallery';
@@ -21,6 +22,7 @@ import { ShareButton } from '@/components/ShareButton';
 import { StaleNotice } from '@/components/StaleNotice';
 import { flags } from '@/lib/flags';
 import { countdownLabel, formatDate, formatINR, titleCase } from '@/lib/format';
+import { portalHost } from '@/lib/listing';
 import { withSharedBoundary } from '@/lib/sharedTransition';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
@@ -29,6 +31,8 @@ import { recordView, useAuction, useLikes } from '@/services';
 import { ThemedText, ThemedView, useTheme, useThemedStyles, type ThemeColors } from '@/theme';
 
 const CLOSE_DISTANCE = 140;
+/** Extra scroll space under the page while the compare bar is showing, so it never covers the buttons. */
+const COMPARE_BAR_SPACE = 56;
 
 function ListingDetailScreen() {
   const params = useLocalSearchParams<{ id: string; photo?: string; tag?: string }>();
@@ -40,7 +44,6 @@ function ListingDetailScreen() {
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const galleryHeight = Math.round(width * 0.82);
 
   const listing = data?.listing;
   // The photo from the card renders on the first frame (the shared transition needs it mounted
@@ -50,6 +53,8 @@ function ListingDetailScreen() {
     const first = params.photo || loaded[0];
     return first ? [first, ...loaded.filter((u) => u !== first)] : [];
   }, [listing?.images, params.photo]);
+  // Without photos the gallery is only a short category placeholder under the header.
+  const galleryHeight = images.length > 0 ? Math.round(width * 0.82) : insets.top + 200;
 
   const userId = user?.id;
   const listingId = listing?.id;
@@ -60,6 +65,8 @@ function ListingDetailScreen() {
   // ---- Drag down to close ----
   const dragY = useSharedValue(0);
   const atTop = useSharedValue(true);
+  // Page scroll offset, drives the header's fade into the titled glass bar.
+  const scrollY = useSharedValue(0);
   const closing = useRef(false);
   const close = useCallback(() => {
     if (closing.current) return;
@@ -99,6 +106,9 @@ function ListingDetailScreen() {
 
   const countdown = countdownLabel(listing?.auctionDate);
   const isCompared = !!listing && inCompare(listing.id);
+  const compareFull = !isCompared && compareIds.length >= MAX_COMPARE;
+  // The public auction site, from the bid link. source_portal can hold an internal scraper name.
+  const portal = portalHost(listing?.biddingPortalUrl);
 
   return (
     <View style={styles.flex}>
@@ -115,16 +125,19 @@ function ListingDetailScreen() {
               bounces={false}
               scrollEventThrottle={16}
               onScroll={(e) => {
-                atTop.value = e.nativeEvent.contentOffset.y <= 0;
+                const y = e.nativeEvent.contentOffset.y;
+                atTop.value = y <= 0;
+                scrollY.value = Math.max(0, y);
               }}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+              contentContainerStyle={{ paddingBottom: insets.bottom + 32 + (compareIds.length > 0 ? COMPARE_BAR_SPACE : 0) }}
             >
               <PhotoGallery
                 images={images}
                 tag={params.tag}
                 height={galleryHeight}
                 topInset={insets.top}
+                bucket={listing?.typeBucket}
               />
 
               <ThemedView style={styles.body}>
@@ -201,7 +214,7 @@ function ListingDetailScreen() {
                     <Section title="Bank" />
                     <Row label="Bank" value={listing.bankName ?? '—'} />
                     {listing.branchName ? <Row label="Branch" value={listing.branchName} /> : null}
-                    {listing.sourcePortal ? <Row label="Portal" value={listing.sourcePortal} /> : null}
+                    {portal ? <Row label="Portal" value={portal} /> : null}
 
                     {listing.verification?.status ? (
                       <>
@@ -236,25 +249,29 @@ function ListingDetailScreen() {
                       {listing.biddingPortalUrl ? (
                         <ActionButton label="Bid on the bank's portal ↗" onPress={() => void Linking.openURL(listing.biddingPortalUrl!)} />
                       ) : null}
-                      {listing.noticePdfUrl ? (
-                        <ActionButton label="Bank notice PDF" onPress={() => void Linking.openURL(listing.noticePdfUrl!)} secondary />
-                      ) : null}
-                      <ActionButton
-                        label={isCompared ? 'Remove from compare' : compareIds.length >= MAX_COMPARE ? 'Compare full (remove one first)' : 'Add to compare'}
-                        onPress={() => {
-                          if (!isCompared && compareIds.length >= MAX_COMPARE) return;
-                          toggleCompare(listing.id);
-                        }}
-                        secondary
-                      />
-                      <ActionButton
-                        label="Talk to an advisor"
-                        onPress={() => {
-                          if (!user) router.push('/auth/sign-in');
-                          else router.push({ pathname: '/advisor/[id]', params: { id: listing.id } });
-                        }}
-                        secondary
-                      />
+                      <View style={styles.iconRow}>
+                        {listing.noticePdfUrl ? (
+                          <IconAction
+                            icon="document-text-outline"
+                            label="Bank notice PDF"
+                            onPress={() => void Linking.openURL(listing.noticePdfUrl!)}
+                          />
+                        ) : null}
+                        <IconAction
+                          icon={isCompared ? 'checkmark-circle-outline' : 'git-compare-outline'}
+                          label={isCompared ? 'Remove from compare' : compareFull ? 'Compare full' : 'Add to compare'}
+                          disabled={compareFull}
+                          onPress={() => toggleCompare(listing.id)}
+                        />
+                        <IconAction
+                          icon="chatbubbles-outline"
+                          label="Talk to an advisor"
+                          onPress={() => {
+                            if (!user) router.push('/auth/sign-in');
+                            else router.push({ pathname: '/advisor/[id]', params: { id: listing.id } });
+                          }}
+                        />
+                      </View>
                     </View>
                   </>
                 ) : null}
@@ -262,18 +279,24 @@ function ListingDetailScreen() {
             </ScrollView>
           </KeyboardAvoidingView>
 
-          {/* Floating controls over the photo. */}
-          <View style={[styles.topBar, { top: insets.top + 6 }]} pointerEvents="box-none">
-            <Pressable onPress={close} style={styles.roundBtn} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="chevron-down" size={22} color="#FFFFFF" />
-            </Pressable>
-            <View style={styles.topRight}>
-              {flags.share && listing ? <ShareButton listing={listing} /> : null}
-              {listing ? (
-                <LikeButton liked={likes.isLiked(listing.id)} onChange={(next) => likes.setLiked(listing.id, next)} />
-              ) : null}
-            </View>
-          </View>
+          {/* Header: transparent over the photo, then a titled glass bar once the page scrolls. */}
+          <DetailHeader
+            scrollY={scrollY}
+            title={listing?.title ?? ''}
+            onClose={close}
+            right={
+              <>
+                {flags.share && listing ? (
+                  <View style={HEADER_DISC}>
+                    <ShareButton listing={listing} />
+                  </View>
+                ) : null}
+                {listing ? (
+                  <LikeButton liked={likes.isLiked(listing.id)} onChange={(next) => likes.setLiked(listing.id, next)} />
+                ) : null}
+              </>
+            }
+          />
 
           {compareIds.length > 0 ? (
             <ThemedView bg="accentSoft" style={[styles.compareBar, { paddingBottom: insets.bottom + 12 }]}>
@@ -312,15 +335,37 @@ function Row({ label, value, accent = false }: { label: string; value: string; a
   );
 }
 
-function ActionButton({ label, onPress, secondary = false }: { label: string; onPress(): void; secondary?: boolean }) {
+function ActionButton({ label, onPress }: { label: string; onPress(): void }) {
   const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]} accessibilityRole="button">
+      <Text style={styles.actionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** One of the equal-width secondary actions under the main button: icon over a short label. */
+function IconAction({ icon, label, onPress, disabled = false }: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress(): void;
+  disabled?: boolean;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.actionBtn, secondary && styles.actionBtnSecondary, pressed && styles.pressed]}
+      disabled={disabled}
+      style={({ pressed }) => [styles.iconAction, pressed && styles.pressed, disabled && styles.disabled]}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
     >
-      <Text style={[styles.actionText, secondary && styles.actionTextSecondary]}>{label}</Text>
+      <Ionicons name={icon} size={22} color={colors.accent} />
+      <ThemedText style={styles.iconActionText} numberOfLines={2}>
+        {label}
+      </ThemedText>
     </Pressable>
   );
 }
@@ -351,20 +396,20 @@ const makeStyles = (c: ThemeColors) =>
     desc: { fontSize: 14, fontFamily: fonts.sans, lineHeight: 21 },
     actions: { gap: 10, marginTop: 24 },
     actionBtn: { backgroundColor: c.accent, borderRadius: 26, height: 52, alignItems: 'center', justifyContent: 'center' },
-    actionBtnSecondary: { backgroundColor: c.surfaceSunken },
     actionText: { color: c.onAccent, fontSize: 15, fontFamily: fonts.sansSemi },
-    actionTextSecondary: { color: c.text },
-    pressed: { transform: [{ scale: 0.98 }] },
-    topBar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    topRight: { flexDirection: 'row', alignItems: 'center' },
-    roundBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+    iconRow: { flexDirection: 'row', gap: 10 },
+    iconAction: {
+      flex: 1,
       alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(11,17,30,0.38)',
+      gap: 6,
+      paddingVertical: 12,
+      paddingHorizontal: 6,
+      borderRadius: 16,
+      backgroundColor: c.surfaceSunken,
     },
+    iconActionText: { fontSize: 12, lineHeight: 16, fontFamily: fonts.sansMedium, textAlign: 'center' },
+    disabled: { opacity: 0.5 },
+    pressed: { transform: [{ scale: 0.98 }] },
     compareBar: {
       position: 'absolute',
       left: 0,

@@ -132,3 +132,19 @@ describe('api client', () => {
     await expect(api.districts()).resolves.toEqual([{ district: 'Chennai', count: 3 }]);
   });
 });
+
+describe('api.auctionsByIds', () => {
+  it('asks in batches of 50 and merges the rows', async () => {
+    const ids = Array.from({ length: 51 }, (_, i) => String(i + 1));
+    globalThis.fetch = jest.fn(async (url: string) => {
+      const asked = new URL(url).searchParams.get('ids')!.split(',');
+      const text = JSON.stringify({ status: 'success', data: asked.map((id) => ({ id })) });
+      return { ok: true, status: 200, headers: { get: () => null }, text: async () => text };
+    }) as unknown as typeof fetch;
+
+    const res = await api.auctionsByIds(ids);
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    expect(res.data.map((r) => String(r.id))).toEqual(ids);
+  });
+});

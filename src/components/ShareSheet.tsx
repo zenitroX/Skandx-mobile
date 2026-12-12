@@ -77,7 +77,7 @@ export function ShareSheet({ listing, visible, onClose }: ShareSheetProps) {
         <Text style={[styles.heading, { color: colors.text }]}>Share this property</Text>
 
         <View style={[styles.preview, { backgroundColor: colors.background }]}>
-          {listing.hasRealImages ? (
+          {listing.hasPhotos ? (
             <Image
               source={{ uri: listing.images[0] }}
               style={styles.thumb}

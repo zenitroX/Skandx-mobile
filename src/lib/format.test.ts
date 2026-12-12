@@ -1,4 +1,4 @@
-import { countdownLabel, formatDate, formatINR, formatINRCompact, formatIndianNumber, titleCase, toNumber } from './format';
+import { countdownLabel, countdownTone, formatDate, formatINR, formatINRCompact, formatIndianNumber, titleCase, toNumber } from './format';
 
 describe('toNumber', () => {
   it('parses numbers as-is', () => { expect(toNumber(1234567)).toBe(1234567); });
@@ -43,6 +43,17 @@ describe('countdownLabel', () => {
   it('returns "Tomorrow" for next day', () => { expect(countdownLabel('2026-12-11T00:00:00Z', now)).toBe('Tomorrow'); });
   it('returns "In N days" for future', () => { expect(countdownLabel('2026-12-20T00:00:00Z', now)).toBe('In 10 days'); });
   it('returns null for null', () => { expect(countdownLabel(null, now)).toBeNull(); });
+});
+
+describe('countdownTone', () => {
+  const now = new Date('2026-12-11T00:00:00Z');
+  it.each([
+    ['2026-12-10T00:00:00Z', 'ended'],
+    ['2026-12-11T05:00:00Z', 'urgent'],
+    ['2026-12-18T23:00:00Z', 'urgent'],
+    ['2026-12-19T01:00:00Z', 'upcoming'],
+    [null, null],
+  ])('%p -> %p', (value, expected) => expect(countdownTone(value, now)).toBe(expected));
 });
 
 describe('titleCase', () => {

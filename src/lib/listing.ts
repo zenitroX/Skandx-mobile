@@ -1,9 +1,10 @@
 // Normalises an API listing into the shape the screens use.
 // Mirrors the intent of the web app's mapAuctionItem (frontend/src/data/api.js),
-// except that missing photos are NOT filled with stock pictures: the UI shows a
-// labelled placeholder instead, so buyers never mistake stock images for the property.
+// except that missing photos are NOT filled with stock pictures, and stock pictures the
+// backend fills in are dropped: the UI shows a labelled category placeholder instead, so
+// buyers never mistake a stock image for the property.
 
-import { toNumber } from './format';
+import { titleCase, toNumber } from './format';
 import type { ApiListing, Boundaries, TypeBucket, VerificationDimensions } from './types';
 
 export interface Listing {
@@ -31,8 +32,6 @@ export interface Listing {
   state: string | null;
   pincode: string | null;
   locationLine: string;
-  /** Published after back-office review: the website's "Verified" badge. */
-  verified: boolean;
   reservePrice: number | null;
   previousReservePrice: number | null;
   priceDropPercentage: number | null;
@@ -46,9 +45,11 @@ export interface Listing {
   reviewStatus: string | null;
   verification: VerificationDimensions | null;
   riskDisclosures: string[];
-  /** Real photos only (http/https). Empty when the listing has none. */
+  /** Photo URLs (http/https): the real ones, or stock pictures when there are no real ones. */
   images: string[];
-  hasRealImages: boolean;
+  hasPhotos: boolean;
+  /** The photos are stock pictures, not the property: show the "Sample photo" tag. */
+  samplePhotos: boolean;
   beds: number | null;
   baths: number | null;
   furnishing: string | null;
@@ -70,6 +71,41 @@ export function typeBucketFor(category: string | null | undefined): TypeBucket {
   return 'residential';
 }
 
+// shortcut: matches the stock-photo hosts the backend uses today; drop it once the API marks stock images.
+const STOCK_PHOTO = /^https?:\/\/([^/]*\.)?(unsplash|pexels|pixabay)\.com\//i;
+const PLACEHOLDER = /^(unknown|not available|n\/?a|null|none|-+)$/i;
+
+/** True for empty values and the placeholders the scraper writes when it has no value ("Unknown", "Not available"). */
+export function isPlaceholderValue(value: string | null | undefined): boolean {
+  return !value || PLACEHOLDER.test(value.trim());
+}
+
+/**
+ * One location line from scraped parts. Each part is split on commas; placeholders and repeats
+ * (ignoring case) are dropped and all-lowercase names are title-cased:
+ * ["Chennai, Chennai, Tamil Nadu", "Chennai", "Tamil Nadu"] -> "Chennai, Tamil Nadu".
+ */
+export function joinPlaceParts(parts: (string | null | undefined)[]): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    for (const raw of (part ?? '').split(',')) {
+      const s = raw.trim();
+      const key = s.toLowerCase();
+      if (isPlaceholderValue(s) || seen.has(key)) continue;
+      seen.add(key);
+      out.push(s === key ? titleCase(s) : s);
+    }
+  }
+  return out.join(', ');
+}
+
+/** The public auction site a bid link points to: "https://www.baanknet.com/x" -> "baanknet.com". */
+export function portalHost(url: string | null | undefined): string | null {
+  const m = /^https?:\/\/(?:www\.)?([^/:?#\s]+)/i.exec(url ?? '');
+  return m ? m[1].toLowerCase() : null;
+}
+
 function str(value: unknown): string | null {
   if (typeof value === 'string') {
     const t = value.trim();
@@ -77,6 +113,12 @@ function str(value: unknown): string | null {
   }
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   return null;
+}
+
+/** Links from scraped data are opened on tap, so keep web links only (drops intent:, javascript:, file:). */
+function httpUrl(value: unknown): string | null {
+  const s = str(value);
+  return s && /^https?:\/\/[^\s/]/i.test(s) ? s : null;
 }
 
 function parseJson(value: unknown): unknown {
@@ -115,28 +157,6 @@ function httpUrls(value: unknown): string[] {
     .map((u) => u.trim());
 }
 
-const PLACE_PLACEHOLDER = /^(unknown|not available|n\/?a|nil|none|-+|—)$/i;
-
-/**
- * Join place parts into one line, dropping blanks, placeholders such as "Unknown", and
- * repeats. Parts may themselves hold commas ("Chennai, Tamil Nadu"), so this splits first:
- * "Chennai, Chennai, Tamil Nadu" -> "Chennai, Tamil Nadu". Same rule as the website.
- */
-export function cleanLocation(parts: (string | null | undefined)[]): string {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const part of parts) {
-    for (const piece of (part ?? '').split(',')) {
-      const t = piece.trim();
-      const key = t.toLowerCase();
-      if (!t || PLACE_PLACEHOLDER.test(t) || seen.has(key)) continue;
-      seen.add(key);
-      out.push(t);
-    }
-  }
-  return out.join(', ');
-}
-
 function objectOrNull<T>(value: unknown): T | null {
   const parsed = parseJson(value);
   return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as T) : null;
@@ -147,12 +167,16 @@ export function mapListing(raw: ApiListing): Listing {
   let images = httpUrls(raw.images);
   if (images.length === 0) images = httpUrls(metadata.images);
   images = Array.from(new Set(images));
+  // Real photos win; stock pictures are only a fallback, tagged "Sample photo" on screen.
+  const realImages = images.filter((u) => !STOCK_PHOTO.test(u));
+  const samplePhotos = realImages.length === 0 && images.length > 0;
+  if (!samplePhotos) images = realImages;
 
   const locality = str(raw.village_or_locality);
   const taluk = str(raw.taluk);
   const district = str(raw.district);
   const state = str(raw.state);
-  const locationLine = cleanLocation([locality, taluk, district, state]);
+  const locationLine = joinPlaceParts([locality, taluk, district, state]);
 
   const boundaries = objectOrNull<Boundaries>(raw.boundaries);
   const hasBoundary = !!boundaries && ['north', 'south', 'east', 'west'].some((k) => str((boundaries as any)[k]));
@@ -163,10 +187,10 @@ export function mapListing(raw: ApiListing): Listing {
     routeKey: str(raw.slug) ?? String(raw.id),
     title: str(raw.property_title) ?? str(raw.project_name) ?? 'Bank auction property',
     bankName: str(raw.bank_name),
-    branchName: str(raw.branch_name),
+    branchName: isPlaceholderValue(str(raw.branch_name)) ? null : str(raw.branch_name),
     sourcePortal: str(raw.source_portal),
-    noticePdfUrl: str(raw.source_pdf_url),
-    biddingPortalUrl: str(raw.bidding_portal_url),
+    noticePdfUrl: httpUrl(raw.source_pdf_url),
+    biddingPortalUrl: httpUrl(raw.bidding_portal_url),
     assetCategory: str(raw.asset_category),
     typeBucket: typeBucketFor(str(raw.asset_category) ?? str((raw as any).ui_type)),
     possessionType: str(raw.possession_type),
@@ -181,7 +205,6 @@ export function mapListing(raw: ApiListing): Listing {
     state,
     pincode: str(raw.pincode),
     locationLine,
-    verified: (str(raw.publication_status) ?? str(raw.review_status)) === 'PUBLISHED',
     reservePrice: toNumber(raw.reserve_price_inr),
     previousReservePrice: toNumber(raw.previous_reserve_price_inr),
     priceDropPercentage: toNumber(raw.price_drop_percentage),
@@ -196,7 +219,8 @@ export function mapListing(raw: ApiListing): Listing {
     verification: objectOrNull<VerificationDimensions>(raw.verification_dimensions),
     riskDisclosures: stringArray(raw.risk_disclosures),
     images,
-    hasRealImages: images.length > 0,
+    hasPhotos: images.length > 0,
+    samplePhotos,
     beds: toNumber(raw.beds),
     baths: toNumber(raw.baths),
     furnishing: str(raw.furnishing),

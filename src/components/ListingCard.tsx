@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { useToggleSaved, useWatchlistIds } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { auctionStatus } from '@/lib/display';
 import { formatINRCompact } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
@@ -15,6 +15,7 @@ import { shareListing } from '@/lib/share';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
 import { PlaceholderImage } from './PlaceholderImage';
+import { SamplePhotoTag } from './SamplePhotoTag';
 
 interface Props {
   listing: Listing;
@@ -22,6 +23,8 @@ interface Props {
 }
 
 export function ListingCard({ listing, onPress }: Props) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { user } = useAuth();
   const { data: savedIds } = useWatchlistIds();
   const toggleSaved = useToggleSaved();
@@ -36,13 +39,14 @@ export function ListingCard({ listing, onPress }: Props) {
   const auction = auctionStatus(listing.auctionDate)?.text ?? 'To be announced';
 
   return (
-    <TouchableOpacity onPress={onPress} style={styles.shadow} activeOpacity={0.9} accessibilityRole="button">
+    <TouchableOpacity onPress={onPress} style={styles.outer} activeOpacity={0.9} accessibilityRole="button">
       <View style={styles.card}>
-        {listing.hasRealImages ? (
+        {listing.hasPhotos ? (
           <Image source={{ uri: listing.images[0] }} style={styles.image} contentFit="cover" recyclingKey={listing.id} />
         ) : (
           <PlaceholderImage style={styles.image} />
         )}
+        {listing.samplePhotos && <SamplePhotoTag />}
 
         {/* On the photo: save and share as round glass buttons */}
         <View style={styles.overlayRight}>
@@ -88,16 +92,10 @@ export function ListingCard({ listing, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  // The shadow sits on an outer view: iOS clips shadows on a view with overflow hidden.
-  shadow: {
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
+  outer: {
     borderRadius: 16,
     backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.07,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
   card: { borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
   image: { width: '100%', aspectRatio: 16 / 10, height: undefined },

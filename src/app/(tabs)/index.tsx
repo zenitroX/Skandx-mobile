@@ -7,13 +7,15 @@ import { useState } from 'react';
 import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FeaturedCard } from '@/components/FeaturedCard';
+import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
 import { StatusBarScrim } from '@/components/StatusBarScrim';
 import { useClosingSoon, useSiteSettings } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { missingConfig } from '@/lib/config';
 import { portalList } from '@/lib/siteSettings';
 import { fonts } from '@/lib/typography';
@@ -35,7 +37,10 @@ const openListings = (params?: Record<string, string>) =>
 const openFilters = () => openListings({ open: 'filters', at: String(Date.now()) });
 
 export default function HomeScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const { scrollY, onScroll } = useRevealScroll();
   const closingSoon = useClosingSoon();
   const settings = useSiteSettings();
   const [refreshing, setRefreshing] = useState(false);
@@ -50,7 +55,9 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{ paddingTop: insets.top + 8 }}
         refreshControl={
           <RefreshControl
@@ -121,11 +128,12 @@ export default function HomeScreen() {
         {listings.length > 0 ? (
           <View style={styles.list}>
             {listings.map((item) => (
-              <FeaturedCard
-                key={item.id}
-                listing={item}
-                onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
-              />
+              <Reveal key={item.id} scrollY={scrollY}>
+                <FeaturedCard
+                  listing={item}
+                  onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
+                />
+              </Reveal>
             ))}
           </View>
         ) : closingSoon.isLoading ? (
@@ -142,31 +150,23 @@ export default function HomeScreen() {
 
         {/* Room for the floating tab bar */}
         <View style={{ height: insets.bottom + 96 }} />
-      </ScrollView>
+      </Animated.ScrollView>
       <StatusBarScrim />
     </View>
   );
 }
 
-const shadow = {
-  shadowColor: colors.shadow,
-  shadowOpacity: 0.06,
-  shadowRadius: 6,
-  shadowOffset: { width: 0, height: 2 },
-  elevation: 2,
-} as const;
-
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   configWarn: { backgroundColor: colors.errorSoft, padding: 12, margin: 12, borderRadius: 8 },
   configWarnTitle: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.error },
   configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
 
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE },
-  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.brandDeep, letterSpacing: -0.5 },
+  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.wordmark, letterSpacing: -0.5 },
   logoX: { color: colors.accent },
   tagline: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 1 },
-  avatar: { ...shadow, width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SIDE, marginTop: 16 },
   search: {
@@ -178,10 +178,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 14,
     backgroundColor: colors.surface,
-    ...shadow,
   },
   searchText: { fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
-  filterBtn: { ...shadow, width: 46, height: 46, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  filterBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
   chips: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 2, gap: 8 },
   chip: {
@@ -192,7 +191,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 19,
     backgroundColor: colors.surface,
-    ...shadow,
   },
   chipText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary },
 

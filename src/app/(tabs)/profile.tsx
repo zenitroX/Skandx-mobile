@@ -11,16 +11,23 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuctionPill } from '@/components/AuctionPill';
+import { LocationMapPreview } from '@/components/LocationMapPreview';
 import { StatusBarScrim } from '@/components/StatusBarScrim';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { flags } from '@/lib/flags';
 import {
   useAuctionsByIds, useMyLeads, useRecentlyViewedIds, useSiteSettings,
   useToggleSaved, useWatchlistIds,
 } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { type Coords, useCurrentPlace } from '@/hooks/useCurrentPlace';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { assetTypeLabel, buyerProfile } from '@/lib/display';
 import { formatDate, formatINRCompact, titleCase } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
-import { parsePhone } from '@/lib/phone';
+import { parseIndianMobile, parsePhone } from '@/lib/phone';
+import { isPhoneVerified, otpErrorMessage } from '@/lib/phoneOtp';
+import { locationFailureMessage, PLACE_MAX } from '@/lib/place';
+import { supabase } from '@/lib/supabase';
 import { telHref, whatsappHref } from '@/lib/siteSettings';
 import { fonts } from '@/lib/typography';
 import type { ProfileMetadata } from '@/providers/AuthProvider';
@@ -34,16 +41,18 @@ const TAB_TITLE: Record<Tab, string> = {
   requests: 'Advisor requests',
 };
 
-const LEAD_TONE: Record<string, { bg: string; fg: string }> = {
+const leadTones = (colors: LegacyColors): Record<string, { bg: string; fg: string }> => ({
   REQUEST_RECEIVED: { bg: colors.primaryLight, fg: colors.primary },
   CONTACTED: { bg: colors.warningSoft, fg: colors.warningText },
   IN_PROGRESS: { bg: colors.primaryLight, fg: colors.primary },
   CLOSED: { bg: colors.successSoft, fg: colors.successText },
-};
+});
 
 const openProperty = (l: Listing) => router.push({ pathname: '/property/[id]', params: { id: l.routeKey } });
 
 export default function ProfileScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { user, profile: meta, updateProfile, signOut, initializing } = useAuth();
   const profile = buyerProfile(meta);
@@ -51,6 +60,14 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile.name ?? '');
   const [phone, setPhone] = useState(profile.phone ?? '');
+  const [city, setCity] = useState(profile.city ?? '');
+  const [coords, setCoords] = useState<Coords | null>(null);
+  const [locationNote, setLocationNote] = useState<string | null>(null);
+  const { detect, detecting } = useCurrentPlace();
+  const [otpSent, setOtpSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const { data: savedIds } = useWatchlistIds();
@@ -88,6 +105,7 @@ export default function ProfileScreen() {
           </View>
         </ScrollView>
         <StatusBarScrim />
+        {flags.themeToggle && <ThemeToggle style={[styles.themeToggle, { top: insets.top + 10 }]} />}
       </View>
     );
   }
@@ -102,7 +120,8 @@ export default function ProfileScreen() {
     try {
       // The website reads `name`, older app builds `full_name`: keep both in step.
       const fullName = name.trim() || undefined;
-      const update: ProfileMetadata = { name: fullName, full_name: fullName, phone: phone.trim() || undefined };
+      // An empty location removes it (null), so the web app stops showing the old city.
+      const update: ProfileMetadata = { name: fullName, full_name: fullName, phone: phone.trim() || undefined, city: city.trim() || null };
       await updateProfile(update);
       setEditing(false);
     } catch (e: any) {
@@ -110,6 +129,42 @@ export default function ProfileScreen() {
     } finally {
       setSaving(false);
     }
+  }
+
+  const parsedPhone = parseIndianMobile(phone);
+  const phoneVerified = parsedPhone.valid && isPhoneVerified(user, parsedPhone.e164);
+
+  // Supabase texts a code to the new number; verifying it confirms the number on the account.
+  async function sendOtp() {
+    if (!parsedPhone.valid) { setOtpError(parsedPhone.error ?? 'Enter a valid mobile number.'); return; }
+    setOtpBusy(true);
+    setOtpError(null);
+    const { error } = await supabase.auth.updateUser({ phone: parsedPhone.e164 });
+    setOtpBusy(false);
+    if (error) setOtpError(otpErrorMessage(error));
+    else { setOtpSent(true); setCode(''); }
+  }
+
+  async function verifyCode() {
+    setOtpBusy(true);
+    setOtpError(null);
+    const { error } = await supabase.auth.verifyOtp({ phone: parsedPhone.e164, token: code, type: 'phone_change' });
+    if (!error) {
+      // Keep the profile number (read by the web app) in step with the verified one.
+      await updateProfile({ phone: parsedPhone.e164 }).catch(() => undefined);
+      setPhone(parsedPhone.e164);
+      setOtpSent(false);
+    }
+    setOtpBusy(false);
+    if (error) setOtpError(otpErrorMessage(error));
+  }
+
+  async function fillFromLocation() {
+    setLocationNote(null);
+    const result = await detect();
+    if ('failure' in result) { setLocationNote(locationFailureMessage(result.failure)); return; }
+    setCity(result.place);
+    setCoords(result.coords);
   }
 
   const initial = (profile.name?.[0] ?? user.email?.[0] ?? '?').toUpperCase();
@@ -148,7 +203,18 @@ export default function ProfileScreen() {
           </View>
           <TouchableOpacity
             style={styles.editPill}
-            onPress={() => { setName(profile.name ?? ''); setPhone(profile.phone ?? ''); setProfileError(null); setEditing(!editing); }}
+            onPress={() => {
+              setName(profile.name ?? '');
+              setPhone(profile.phone ?? '');
+              setCity(profile.city ?? '');
+              setCoords(null);
+              setLocationNote(null);
+              setOtpSent(false);
+              setCode('');
+              setOtpError(null);
+              setProfileError(null);
+              setEditing(!editing);
+            }}
             accessibilityRole="button"
           >
             <Ionicons name={editing ? 'close' : 'create-outline'} size={15} color={colors.primary} />
@@ -160,7 +226,70 @@ export default function ProfileScreen() {
           <View style={[styles.card, styles.editForm]}>
             {profileError && <Text style={styles.formError}>{profileError}</Text>}
             <TextInput style={styles.input} placeholder="Full name" placeholderTextColor={colors.textTertiary} value={name} onChangeText={setName} />
-            <TextInput style={styles.input} placeholder="Phone" placeholderTextColor={colors.textTertiary} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+
+            {/* Phone, with SMS verification */}
+            <View style={styles.fieldRow}>
+              <TextInput
+                style={[styles.input, styles.grow]}
+                placeholder="Mobile number"
+                placeholderTextColor={colors.textTertiary}
+                value={phone}
+                onChangeText={(t) => { setPhone(t); setOtpSent(false); setCode(''); setOtpError(null); }}
+                keyboardType="phone-pad"
+                autoComplete="tel"
+              />
+              {phoneVerified ? (
+                <View style={styles.verified}>
+                  <Ionicons name="checkmark-circle" size={16} color={colors.successText} />
+                  <Text style={styles.verifiedText}>Verified</Text>
+                </View>
+              ) : (
+                <TouchableOpacity style={[styles.smallBtn, otpBusy && styles.dim]} onPress={sendOtp} disabled={otpBusy} accessibilityRole="button">
+                  <Text style={styles.smallBtnText}>{otpSent ? 'Resend' : 'Get OTP'}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            {otpSent && !phoneVerified && (
+              <View style={styles.fieldRow}>
+                <TextInput
+                  style={[styles.input, styles.grow]}
+                  placeholder="6-digit code"
+                  placeholderTextColor={colors.textTertiary}
+                  value={code}
+                  onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+                  keyboardType="number-pad"
+                  textContentType="oneTimeCode"
+                  autoComplete="sms-otp"
+                  maxLength={6}
+                />
+                <TouchableOpacity
+                  style={[styles.smallBtn, (otpBusy || code.length !== 6) && styles.dim]}
+                  onPress={verifyCode}
+                  disabled={otpBusy || code.length !== 6}
+                  accessibilityRole="button"
+                >
+                  {otpBusy ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={styles.smallBtnText}>Verify</Text>}
+                </TouchableOpacity>
+              </View>
+            )}
+            {otpError && <Text style={styles.formError}>{otpError}</Text>}
+
+            {/* Preferred location, typed or from the current position */}
+            <TextInput
+              style={styles.input}
+              placeholder="Preferred location (city or district)"
+              placeholderTextColor={colors.textTertiary}
+              value={city}
+              onChangeText={setCity}
+              maxLength={PLACE_MAX}
+            />
+            <TouchableOpacity style={styles.locate} onPress={fillFromLocation} disabled={detecting} accessibilityRole="button">
+              {detecting ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="locate-outline" size={16} color={colors.primary} />}
+              <Text style={styles.locateText}>{detecting ? 'Finding your location…' : 'Use current location'}</Text>
+            </TouchableOpacity>
+            {locationNote && <Text style={styles.note}>{locationNote}</Text>}
+            {coords && <LocationMapPreview coords={coords} title={city || undefined} />}
+
             <TouchableOpacity style={[styles.primaryBtn, saving && { opacity: 0.6 }]} onPress={saveProfile} disabled={saving}>
               {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.primaryBtnText}>Save Profile</Text>}
             </TouchableOpacity>
@@ -194,7 +323,13 @@ export default function ProfileScreen() {
           <Criterion icon="location-outline" label="Location" value={profile.city ?? 'Not set'} />
           <Criterion icon="business-outline" label="Asset type" value={assetTypeLabel(profile.assetType)} />
           <Criterion icon="cash-outline" label="Budget" value={profile.budget ?? 'Not set'} />
-          {!!profile.phone && <Criterion icon="call-outline" label="Phone" value={profile.phone} />}
+          {!!profile.phone && (
+            <Criterion
+              icon="call-outline"
+              label="Phone"
+              value={isPhoneVerified(user, profile.phone) ? `${profile.phone} · Verified` : profile.phone}
+            />
+          )}
         </View>
 
         <AdvisoryDeskCard />
@@ -214,11 +349,14 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
       <StatusBarScrim />
+      {flags.themeToggle && <ThemeToggle style={[styles.themeToggle, { top: insets.top + 10 }]} />}
     </View>
   );
 }
 
 function Criterion({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.criterion}>
       <View style={styles.criterionIcon}>
@@ -236,6 +374,8 @@ function MenuRow({ icon, label, onPress, danger = false }: {
   onPress(): void;
   danger?: boolean;
 }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const tint = danger ? colors.error : colors.textPrimary;
   return (
     <TouchableOpacity style={styles.menuRow} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
@@ -248,6 +388,8 @@ function MenuRow({ icon, label, onPress, danger = false }: {
 
 /** The website's navy "Advisory desk online" card: call the hotline or open WhatsApp. */
 function AdvisoryDeskCard() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { contact } = useSiteSettings();
   const tel = telHref(contact);
   const wa = whatsappHref(contact);
@@ -285,11 +427,13 @@ function AdvisoryDeskCard() {
 }
 
 function WatchRow({ listing, trailing }: { listing: Listing; trailing?: ReactNode }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const sub = [listing.locationLine, listing.bankName].filter(Boolean).join(' · ');
 
   return (
     <TouchableOpacity style={styles.row} onPress={() => openProperty(listing)} activeOpacity={0.8}>
-      {listing.hasRealImages ? (
+      {listing.hasPhotos ? (
         <Image source={{ uri: listing.images[0] }} style={styles.thumb} contentFit="cover" recyclingKey={listing.id} />
       ) : (
         <View style={[styles.thumb, styles.thumbEmpty]}>
@@ -315,6 +459,8 @@ function WatchRow({ listing, trailing }: { listing: Listing; trailing?: ReactNod
 }
 
 function WatchlistTab() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { data: ids, isLoading } = useWatchlistIds();
   const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
   const toggleSaved = useToggleSaved();
@@ -345,6 +491,8 @@ function WatchlistTab() {
 }
 
 function RecentTab() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { data: ids, isLoading } = useRecentlyViewedIds();
   const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
 
@@ -355,6 +503,8 @@ function RecentTab() {
 }
 
 function RequestsTab() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { data: leads, isLoading } = useMyLeads();
 
   if (isLoading) return <ActivityIndicator color={colors.primary} style={styles.loading} />;
@@ -363,7 +513,7 @@ function RequestsTab() {
   return (
     <View>
       {leads.map((lead) => {
-        const tone = LEAD_TONE[lead.status] ?? { bg: colors.neutralSoft, fg: colors.neutralText };
+        const tone = leadTones(colors)[lead.status] ?? { bg: colors.neutralSoft, fg: colors.neutralText };
         return (
           <View key={lead.id} style={styles.leadRow}>
             <View style={{ flex: 1 }}>
@@ -381,24 +531,23 @@ function RequestsTab() {
 }
 
 function Empty({ text }: { text: string }) {
+  const styles = useLegacyStyles(makeStyles);
   return <Text style={styles.empty}>{text}</Text>;
 }
 
-const cardShadow = {
+const cardSurface = (colors: LegacyColors) =>
+  ({
   backgroundColor: colors.surface,
   borderRadius: 16,
-  shadowColor: colors.shadow,
-  shadowOpacity: 0.06,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 3 },
-  elevation: 2,
-} as const;
+  }) as const;
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  // Fixed in the top-right corner, outside the scroll view; the avatar header is centred.
+  themeToggle: { position: 'absolute', right: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   content: { paddingHorizontal: 16 },
-  card: cardShadow,
+  card: cardSurface(colors),
 
   hero: { alignItems: 'center', gap: 6, paddingBottom: 6 },
   ring: { width: 100, height: 100, borderRadius: 50, borderWidth: 3, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
@@ -415,6 +564,16 @@ const styles = StyleSheet.create({
   editForm: { padding: 14, gap: 10, marginTop: 14 },
   formError: { color: colors.error, fontSize: 13 },
   input: { height: 46, borderRadius: 10, paddingHorizontal: 14, fontSize: 14, fontFamily: fonts.sans, color: colors.textPrimary, backgroundColor: colors.surfaceSubtle },
+  fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  grow: { flex: 1 },
+  dim: { opacity: 0.5 },
+  smallBtn: { height: 46, minWidth: 88, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  smallBtnText: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary },
+  verified: { height: 46, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, borderRadius: 10, backgroundColor: colors.successSoft },
+  verifiedText: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.successText },
+  locate: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 },
+  locateText: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary },
+  note: { fontSize: 13, color: colors.textSecondary },
 
   guestButtons: { gap: 10, marginTop: 18 },
   primaryBtn: { height: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
@@ -423,7 +582,7 @@ const styles = StyleSheet.create({
   softBtnText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.primary },
 
   tiles: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  tile: { ...cardShadow, flex: 1, alignItems: 'center', gap: 2, paddingVertical: 14 },
+  tile: { ...cardSurface(colors), flex: 1, alignItems: 'center', gap: 2, paddingVertical: 14 },
   tileOn: { backgroundColor: colors.primaryLight },
   tileCount: { fontFamily: fonts.serif, fontSize: 22, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   tileCountOn: { color: colors.primary },

@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useCallback, type ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ScrollHandlerProcessed } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Listing } from '@/lib/listing';
 import { fonts } from '@/lib/typography';
@@ -13,7 +14,6 @@ import { ThemedText } from '@/theme';
 import { AnimatedFlashList } from './AnimatedFlashList';
 import { ListingCard } from './ListingCard';
 import { SkeletonCard } from './SkeletonCard';
-import { useTabBarSpace } from './TabBar';
 
 export interface ListingFeedProps {
   listings: Listing[];
@@ -53,7 +53,7 @@ export function ListingFeed({
   emptyText = 'No listings yet. Check back soon.',
 }: ListingFeedProps) {
   const likes = useLikes();
-  const space = useTabBarSpace();
+  const space = useSafeAreaInsets().bottom + 96; // clears the floating tab bar
   const { setLiked } = likes;
   const onLike = useCallback((l: Listing, next: boolean) => setLiked(l.id, next), [setLiked]);
 

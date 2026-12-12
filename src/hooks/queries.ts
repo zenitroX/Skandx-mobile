@@ -66,7 +66,6 @@ export function useAuction(idOrSlug: string | undefined) {
     enabled: !!idOrSlug,
     queryFn: ({ signal }) => api.getAuction(idOrSlug!, signal),
     select: (res) => ({ listing: mapListing(res.data), source: res.source ?? null }),
-    retry: (count, error: any) => error?.status !== 404 && count < 2,
   });
 }
 
@@ -74,6 +73,8 @@ export function useAuction(idOrSlug: string | undefined) {
 export function useAuctionsByIds(ids: string[]) {
   return useQuery({
     queryKey: queryKeys.byIds(ids),
+    // Keep the last rows while a changed id list loads, so removing one does not flash a spinner.
+    placeholderData: keepPreviousData,
     enabled: ids.length > 0,
     queryFn: ({ signal }) => api.auctionsByIds(ids, signal),
     select: (res): Listing[] => {

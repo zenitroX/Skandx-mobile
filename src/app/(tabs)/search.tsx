@@ -1,19 +1,15 @@
-// Search: free text plus filters over the auction list (formerly the Listings tab). While a new
-// query loads, a thin scan line sweeps across the results (flag: searchScan); the quick filter
+// Search: free text plus filters over the auction list (formerly the Listings tab). The quick filter
 // sheet with a live price slider is behind the filterSheet flag, otherwise the full filter modal.
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Animated, {
-  cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
-} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActiveFilterChips } from '@/components/ActiveFilterChips';
 import { FilterModal } from '@/components/FilterModal';
 import { FilterSheet } from '@/components/FilterSheet';
 import { ListingFeed } from '@/components/ListingFeed';
-import { ScanLine } from '@/components/ScanLine';
 import { StaleNotice } from '@/components/StaleNotice';
 import { flags } from '@/lib/flags';
 import { activeCount, filtersFromRoute, toAuctionFilters, type Filters } from '@/lib/searchFilters';
@@ -42,7 +38,7 @@ function SearchScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
-  // A shortcut from Home or Explore (district or type) replaces the filters, during render.
+  // A shortcut from Home (district or type) replaces the filters, during render.
   const routeKey = `${params.district ?? ''}|${params.type ?? ''}`;
   const [seenRouteKey, setSeenRouteKey] = useState(routeKey);
   if (routeKey !== seenRouteKey) {
@@ -61,16 +57,22 @@ function SearchScreen() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // Searching = a new query is in flight (not just the next page).
-  const searching = list.isFetching && !isFetchingNextPage;
   const count = activeCount(applied);
   const total = list.data?.total ?? null;
+  // The results lag the chips during the debounce and while a query loads (the old list is kept
+  // on screen). Show "Updating" instead of a count that belongs to the previous filters.
+  const stale = applied !== liveFilters || q !== query || !!list.isPlaceholderData;
 
   const openFilters = () => (flags.filterSheet ? setSheetOpen(true) : setModalOpen(true));
 
   const header = (
     <View>
       <StaleNotice source={list.data?.source} />
-      {total != null ? (
+      {stale ? (
+        <ThemedText tone="textMuted" style={styles.count}>
+          Updating results…
+        </ThemedText>
+      ) : total != null ? (
         <ThemedText tone="textMuted" style={styles.count}>
           {total} {total === 1 ? 'listing' : 'listings'}
         </ThemedText>
@@ -111,6 +113,8 @@ function SearchScreen() {
         </Pressable>
       </View>
 
+      <ActiveFilterChips filters={applied} onChange={setApplied} />
+
       <View style={styles.flex}>
         <ListingFeed
           listings={list.data?.listings ?? []}
@@ -123,7 +127,6 @@ function SearchScreen() {
           header={header}
           emptyText="No listings match your search."
         />
-        {flags.searchScan ? <SearchScan active={searching && !list.isLoading} color={colors.accent} /> : null}
       </View>
 
       {flags.filterSheet ? (
@@ -154,29 +157,6 @@ function SearchScreen() {
   );
 }
 
-/** A scan line sweeping left to right over the results while a search is in flight. */
-function SearchScan({ active, color }: { active: boolean; color: string }) {
-  const progress = useSharedValue(0);
-  const opacity = useSharedValue(0);
-  useEffect(() => {
-    if (active) {
-      opacity.value = withTiming(1, { duration: 120 });
-      progress.value = 0;
-      progress.value = withRepeat(withTiming(1, { duration: 700, easing: Easing.inOut(Easing.quad) }), -1, false);
-    } else {
-      opacity.value = withTiming(0, { duration: 220 });
-      cancelAnimation(progress);
-    }
-  }, [active, progress, opacity]);
-  const veil = useAnimatedStyle(() => ({ opacity: opacity.value * 0.35 }));
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Animated.View style={[StyleSheet.absoluteFill, styles.veil, veil]} />
-      <ScanLine progress={progress} opacity={opacity} direction="right" color={color} glow={28} />
-    </View>
-  );
-}
-
 export default withSharedBoundary(SearchScreen, 'photoTransition');
 
 const styles = StyleSheet.create({
@@ -198,5 +178,4 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 11, fontFamily: fonts.sansSemi },
   count: { fontSize: 12.5, fontFamily: fonts.sans, marginHorizontal: 20, marginBottom: 2 },
-  veil: { backgroundColor: '#000000' },
 });

@@ -161,7 +161,7 @@ function SignedInForm({ property, initial }: { property: Property; initial: Enqu
         accessibilityRole="button"
         accessibilityState={{ disabled: pending, busy: pending }}
       >
-        {pending ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.btnText}>Send enquiry</Text>}
+        {pending ? <ActivityIndicator color={colors.primary} /> : <Text style={styles.btnText}>Send enquiry</Text>}
       </Pressable>
     </View>
   );
@@ -191,7 +191,8 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   errorBox: { backgroundColor: colors.errorSoft, borderRadius: 12, padding: 12, marginBottom: 12, gap: 6 },
   errorText: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.error },
   errorLink: { fontFamily: fonts.sansSemi, fontSize: 13, color: colors.primary },
-  btn: { backgroundColor: colors.primary, borderRadius: 26, height: 52, alignItems: 'center', justifyContent: 'center' },
+  // Outline, not filled: on the detail screen the bid button is the one primary action.
+  btn: { borderWidth: 1.5, borderColor: colors.primary, borderRadius: 26, height: 52, alignItems: 'center', justifyContent: 'center' },
   btnBusy: { opacity: 0.7 },
-  btnText: { fontFamily: fonts.sansSemi, fontSize: 16, color: colors.onPrimary },
+  btnText: { fontFamily: fonts.sansSemi, fontSize: 16, color: colors.primary },
 });

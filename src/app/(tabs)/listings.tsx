@@ -3,14 +3,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
+import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
 import { StatusBarScrim } from '@/components/StatusBarScrim';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { useAuctionList, useFacets } from '@/hooks/queries';
 import { fonts } from '@/lib/typography';
 import type { AuctionFilters, SortOption, TypeBucket } from '@/lib/types';
@@ -64,7 +66,10 @@ function filtersFromRoute(district?: string, type?: TypeBucket): Filters {
 const activeCount = (f: Filters) => f.districts.length + f.types.length + f.banks.length + (f.budget > 0 ? 1 : 0);
 
 export default function ListingsScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const { scrollY, onScroll } = useRevealScroll();
   const params = useLocalSearchParams<{ district?: string; type?: TypeBucket; open?: string; at?: string }>();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<SortOption>('deadline_asc');
@@ -115,8 +120,10 @@ export default function ListingsScreen() {
 
   return (
     <View style={styles.safe}>
-      <FlatList
+      <Animated.FlatList
         data={listings}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}
         keyboardShouldPersistTaps="handled"
@@ -196,10 +203,12 @@ export default function ListingsScreen() {
         }
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         renderItem={({ item }) => (
-          <ListingCard
-            listing={item}
-            onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
-          />
+          <Reveal scrollY={scrollY}>
+            <ListingCard
+              listing={item}
+              onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
+            />
+          </Reveal>
         )}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
@@ -258,6 +267,8 @@ function FilterBody({ districts, banks, applied, onClose, onApply }: {
   onClose(): void;
   onApply(next: Filters): void;
 }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const [draft, setDraft] = useState<Filters>(applied);
   const [showAllDistricts, setShowAllDistricts] = useState(false);
 
@@ -357,6 +368,8 @@ function Checkbox({ label, checked, onPress, wide = false }: {
   onPress(): void;
   wide?: boolean;
 }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -372,7 +385,7 @@ function Checkbox({ label, checked, onPress, wide = false }: {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: { paddingBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
@@ -387,11 +400,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   countStrong: { fontFamily: fonts.sansBold, color: colors.textPrimary },
   // Edge to edge: the scroll view cancels the list's 16px side padding.
@@ -409,11 +417,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   badge: {
     position: 'absolute',

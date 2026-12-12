@@ -7,6 +7,10 @@ const IS_DEV = process.env.APP_VARIANT === 'development';
 // TODO: confirm the real bundle identifiers before the first store build.
 const BUNDLE_ID = IS_DEV ? 'in.skandx.app.dev' : 'in.skandx.app';
 
+// Google Maps key for the profile location map (Android). Read at build time from .env.local;
+// without it the app builds and shows no map. Restrict the key to this package + signing SHA-1.
+const GOOGLE_MAPS_KEY = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+
 const config: ExpoConfig = {
   name: IS_DEV ? 'SKANDX (Dev)' : 'SKANDX',
   slug: 'skandx-mobile',
@@ -29,6 +33,7 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    ...(GOOGLE_MAPS_KEY ? { config: { googleMaps: { apiKey: GOOGLE_MAPS_KEY } } } : {}),
   },
   web: {
     favicon: './assets/favicon.png',
@@ -73,6 +78,9 @@ const config: ExpoConfig = {
   ],
   experiments: {
     typedRoutes: false,
+  },
+  extra: {
+    googleMapsEnabled: !!GOOGLE_MAPS_KEY,
   },
 };
 

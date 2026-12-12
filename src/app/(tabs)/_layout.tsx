@@ -3,7 +3,7 @@ import { Tabs, type BottomTabBarButtonProps } from 'expo-router/tabs';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
 
 // Compact floating pill, centred above the system navigation area.
@@ -18,6 +18,8 @@ const ITEM_INSET = 3;
  * rounded bar. A bounded ripple stays inside the tab, which is itself a clipped pill.
  */
 function TabButton(props: BottomTabBarButtonProps) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <PlatformPressable
       {...props}
@@ -29,6 +31,7 @@ function TabButton(props: BottomTabBarButtonProps) {
 }
 
 export default function TabLayout() {
+  const colors = useLegacyColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const side = Math.max(32, (width - BAR_MAX_WIDTH) / 2);
@@ -42,8 +45,8 @@ export default function TabLayout() {
         // Like the website, each tab draws its own logo or serif page title (and the
         // status-bar inset) instead of a navigation title bar.
         headerShown: false,
-        // Floating, rounded tab bar in the deep navy. The fill is opaque, so the shadow
-        // follows the rounded shape and nothing shows through behind it.
+        // Floating, rounded tab bar in the deep navy. The fill is opaque, so nothing shows
+        // through behind it.
         tabBarButton: (props) => <TabButton {...props} />,
         tabBarStyle: {
           position: 'absolute',
@@ -61,11 +64,8 @@ export default function TabLayout() {
           borderRadius: BAR_RADIUS,
           borderTopWidth: 0,
           backgroundColor: colors.brandDeep,
-          shadowColor: colors.shadow,
-          shadowOpacity: 0.22,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 8,
+          // No shadow: the navigator adds elevation 8 by default.
+          elevation: 0,
         },
         tabBarItemStyle: {
           margin: ITEM_INSET,
@@ -104,11 +104,10 @@ export default function TabLayout() {
       />
       {/* Main's Search and Explore screens stay in the app but are not tabs in this design. */}
       <Tabs.Screen name="search" options={{ href: null }} />
-      <Tabs.Screen name="explore" options={{ href: null }} />
     </Tabs>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   tabButton: { justifyContent: 'center', paddingVertical: 0 },
 });

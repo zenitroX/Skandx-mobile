@@ -77,6 +77,17 @@ export function countdownLabel(value: string | null | undefined, now: Date = new
   return `In ${days} days`;
 }
 
+export type CountdownTone = 'urgent' | 'upcoming' | 'ended';
+
+/** Colour group for an auction date: 7 days or less (as countdownLabel counts them) is urgent. */
+export function countdownTone(value: string | null | undefined, now: Date = new Date()): CountdownTone | null {
+  const d = parseDate(value);
+  if (!d) return null;
+  const ms = d.getTime() - now.getTime();
+  if (ms < 0) return 'ended';
+  return Math.floor(ms / 86_400_000) <= 7 ? 'urgent' : 'upcoming';
+}
+
 export function titleCase(value: string | null | undefined): string {
   if (!value) return '';
   return value

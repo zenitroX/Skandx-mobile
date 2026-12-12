@@ -13,6 +13,8 @@ export interface ThemeColors {
   surfaceSunken: string;
   /** Frosted floating controls (tab bar, header) drawn over content. */
   glass: string;
+  /** Hairline dividers, e.g. under the solid detail header. */
+  border: string;
   /** Primary text. */
   text: string;
   /** Secondary text (>= 4.5:1 on every surface). */
@@ -57,6 +59,7 @@ export const palettes: Record<ThemeName, ThemeColors> = {
     surface: '#FFFFFF',
     surfaceSunken: '#EEF2F7',
     glass: 'rgba(255,255,255,0.72)',
+    border: '#E2E8F0',
     text: '#1A263B',
     textMuted: '#52627A',
     textFaint: '#64748B',
@@ -79,6 +82,7 @@ export const palettes: Record<ThemeName, ThemeColors> = {
     surface: '#111A2C',
     surfaceSunken: '#152036',
     glass: 'rgba(17,26,44,0.72)',
+    border: '#1E2B45',
     text: '#F1F5F9',
     textMuted: '#94A3B8',
     textFaint: '#8494AC',

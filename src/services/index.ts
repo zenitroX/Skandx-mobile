@@ -16,7 +16,6 @@ export {
   useDistricts,
   useFacets,
   useMyLeads,
-  useRecentlyViewedIds,
   useStats,
   useToggleSaved,
   useWatchlistIds,

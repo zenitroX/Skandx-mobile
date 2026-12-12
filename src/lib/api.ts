@@ -28,6 +28,7 @@ export class ApiError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 45_000; // generous: the backend may cold-start after idle
+const MAX_LIMIT = 50; // the most rows the API returns per call
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 
@@ -118,19 +119,26 @@ export const api = {
       query: {
         ...filtersToQuery(params),
         page: params.page ?? 1,
-        limit: Math.min(params.limit ?? 20, 50),
+        limit: Math.min(params.limit ?? 20, MAX_LIMIT),
         facets: params.facets ? 1 : undefined,
       },
       signal,
     });
   },
 
-  /** Fetch specific listings (watchlist, compare). Includes past auctions. */
-  auctionsByIds(ids: string[], signal?: AbortSignal) {
-    return request<AuctionListResponse>('/api/v1/auctions', {
-      query: { ids: ids.join(','), limit: 50, include_expired: 1 },
-      signal,
-    });
+  /** Fetch specific listings (watchlist, compare). Includes past auctions. Asks in batches of 50. */
+  async auctionsByIds(ids: string[], signal?: AbortSignal): Promise<AuctionListResponse> {
+    const batches: string[][] = [];
+    for (let i = 0; i < ids.length; i += MAX_LIMIT) batches.push(ids.slice(i, i + MAX_LIMIT));
+    const pages = await Promise.all(
+      batches.map((batch) =>
+        request<AuctionListResponse>('/api/v1/auctions', {
+          query: { ids: batch.join(','), limit: MAX_LIMIT, include_expired: 1 },
+          signal,
+        }),
+      ),
+    );
+    return { ...pages[0], data: pages.flatMap((p) => p.data ?? []) };
   },
 
   getAuction(idOrSlug: string, signal?: AbortSignal) {

@@ -2,13 +2,15 @@ import { ScrollView, View, Text, StyleSheet, Linking, Pressable, Platform } from
 import { Stack } from 'expo-router';
 import Constants from 'expo-constants';
 import { useStats } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { formatINRCompact, formatIndianNumber } from '@/lib/format';
 import { fonts } from '@/lib/typography';
 
-const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+// No made-up fallback: show a dash if the version cannot be read.
+const APP_VERSION = Constants.expoConfig?.version ?? '—';
 
 function Row({ label, value, url }: { label: string; value: string; url?: string }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -24,6 +26,7 @@ function Row({ label, value, url }: { label: string; value: string; url?: string
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -36,6 +39,7 @@ const count = (n: number | null | undefined) => (n == null ? '—' : formatIndia
 
 /** The platform numbers, one card per row: assets listed, auctions tracked, value, buyers. */
 function StatCards() {
+  const styles = useLegacyStyles(makeStyles);
   const { data } = useStats();
   const s = data?.data;
   const tiles = [
@@ -61,6 +65,7 @@ function StatCards() {
 }
 
 export default function AboutScreen() {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <>
       <Stack.Screen options={{ title: 'About SKANDX' }} />
@@ -76,12 +81,12 @@ export default function AboutScreen() {
 
         <Section title="What is SKANDX?">
           <Text style={styles.body}>
-            SKANDX helps buyers discover, evaluate, and bid on bank-auctioned properties across
-            India — from residential flats and independent houses to commercial spaces, plots, and
-            industrial assets.{'\n\n'}
-            All listings are sourced directly from bank SARFAESI notices and DRT auctions, then
-            verified and structured so you can compare properties side-by-side and reach out to an
-            advisor in seconds.
+            SKANDX helps buyers find and evaluate bank auction properties, from residential flats and
+            independent houses to commercial spaces, plots and industrial assets.{'\n\n'}
+            Listings are taken from public bank auction notices and set out so you can compare
+            properties side by side and reach out to an advisor.{'\n\n'}
+            SKANDX does not conduct auctions or accept bids; bids go through the bank&apos;s official
+            portals.
           </Text>
         </Section>
 
@@ -112,7 +117,7 @@ export default function AboutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { paddingBottom: 40 },
   hero: {
@@ -134,11 +139,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 16,
     gap: 4,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
   statLabel: { fontSize: 11, fontFamily: fonts.sansSemi, letterSpacing: 0.9, color: colors.textSecondary, textTransform: 'uppercase' },
   statValue: { fontFamily: fonts.serif, fontSize: 30, color: colors.textPrimary, fontVariant: ['tabular-nums'] },

@@ -37,6 +37,19 @@ export function toLegacyColors(c: ThemeColors, dark: boolean): LegacyColors {
     land: dark ? '#8FB3CC' : '#547792',
     industrial: dark ? '#94A3B8' : '#334155',
     shadow: c.shadow,
+    // Light tints and dark text that would glare or vanish on a dark surface; light mode keeps
+    // the light values above.
+    ...(dark
+      ? {
+          surfaceSubtle: c.surfaceSunken,
+          neutralSoft: c.surfaceSunken,
+          neutralText: c.textMuted,
+          successSoft: c.surfaceSunken,
+          successText: c.success,
+          errorText: c.danger,
+          wordmark: c.text,
+        }
+      : {}),
   };
 }
 

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { DUPLICATE_REQUEST_MESSAGE } from '@/lib/enquiry';
 import { parsePhone } from '@/lib/phone';
 import type { InquiryType } from '@/lib/types';
@@ -43,6 +43,8 @@ const AGREEMENT_TEXT =
   "I agree that if I proceed with purchasing this property with SKANDX's assistance, SKANDX will be entitled to a service fee of 5% of the final hammer price at auction. This agreement is in effect once I submit this request and choose a paid assistance type.";
 
 export default function AdvisorScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   // Keeps the form above the keyboard; the offset accounts for the stack header.
   const headerHeight = useHeaderHeight();
@@ -105,7 +107,7 @@ export default function AdvisorScreen() {
           </View>
           <Text style={styles.successTitle}>Request sent!</Text>
           <Text style={styles.successRef}>Reference: {leadCode}</Text>
-          <Text style={styles.successText}>An advisor will contact you within one business day. You can track the status in your Profile under &quot;Requests&quot;.</Text>
+          <Text style={styles.successText}>An advisor will contact you on the number you gave. You can track the status in your Profile under &quot;Requests&quot;.</Text>
           <TouchableOpacity style={styles.btn} onPress={() => router.back()} activeOpacity={0.85}>
             <Text style={styles.btnText}>Done</Text>
           </TouchableOpacity>
@@ -215,21 +217,17 @@ export default function AdvisorScreen() {
   );
 }
 
-const cardShadow = {
+const cardSurface = (colors: LegacyColors) =>
+  ({
   backgroundColor: colors.surface,
   borderRadius: 16,
-  shadowColor: colors.shadow,
-  shadowOpacity: 0.06,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 3 },
-  elevation: 2,
-} as const;
+  }) as const;
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   inner: { padding: 16, paddingBottom: 32 },
-  card: { ...cardShadow, padding: 16, marginBottom: 14, gap: 12 },
+  card: { ...cardSurface(colors), padding: 16, marginBottom: 14, gap: 12 },
 
   propTitle: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 25, color: colors.textPrimary },
   propPlace: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -284,7 +282,7 @@ const styles = StyleSheet.create({
   messageField: { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' },
   legalField: { backgroundColor: colors.surface },
 
-  agreement: { backgroundColor: colors.warningSoft, shadowOpacity: 0, elevation: 0 },
+  agreement: { backgroundColor: colors.warningSoft },
   agreementTitle: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.warningText },
   agreementText: { fontSize: 13, lineHeight: 20, fontFamily: fonts.sans, color: colors.warningText },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
