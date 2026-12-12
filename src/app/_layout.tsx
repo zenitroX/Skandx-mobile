@@ -123,7 +123,7 @@ function RootStack() {
             contentStyle: { backgroundColor: 'transparent' },
           }}
         />
-        <Stack.Screen name="property/[id]" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="property/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
         <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="compare" options={{ title: 'Compare Properties', presentation: 'modal' }} />
         <Stack.Screen name="auth/sign-in" options={{ title: 'Sign In', headerShown: false }} />

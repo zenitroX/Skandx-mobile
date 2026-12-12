@@ -1,45 +1,113 @@
-// Bottom tabs: Home, Search, Profile. Custom floating bar (components/TabBar.tsx); with the tabMotion
-// flag on, a 240 ms fade-and-shift between screens (the old one fades and slides out, the new one comes in).
-import { Tabs, type BottomTabNavigationOptions } from 'expo-router/tabs';
-import { Easing } from 'react-native';
+import { PlatformPressable } from 'expo-router/react-navigation';
+import { Tabs, type BottomTabBarButtonProps } from 'expo-router/tabs';
+import { StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@/lib/colors';
+import { fonts } from '@/lib/typography';
 
-import { TabBar } from '@/components/TabBar';
-import { flags } from '@/lib/flags';
-import { useTheme } from '@/theme';
+// Compact floating pill, centred above the system navigation area.
+const BAR_HEIGHT = 56;
+const BAR_RADIUS = BAR_HEIGHT / 2;
+const BAR_MAX_WIDTH = 280;
+const ICON_SIZE = 22;
+const ITEM_INSET = 3;
 
-type SceneInterpolator = NonNullable<BottomTabNavigationOptions['sceneStyleInterpolator']>;
-
-/** Fade plus a slight horizontal slide, in the direction of travel. */
-const forFadeShift: SceneInterpolator = ({ current }) => ({
-  sceneStyle: {
-    opacity: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
-    transform: [
-      { translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [-20, 0, 20] }) },
-    ],
-  },
-});
-
-const motion: BottomTabNavigationOptions = flags.tabMotion
-  ? {
-      sceneStyleInterpolator: forFadeShift,
-      transitionSpec: { animation: 'timing', config: { duration: 240, easing: Easing.out(Easing.cubic) } },
-    }
-  : {};
+/**
+ * The default tab button uses a borderless ripple on Android, which spreads past the
+ * rounded bar. A bounded ripple stays inside the tab, which is itself a clipped pill.
+ */
+function TabButton(props: BottomTabBarButtonProps) {
+  return (
+    <PlatformPressable
+      {...props}
+      // The default tab padding is sized for a taller bar; centre the icon and label instead.
+      style={[props.style, styles.tabButton]}
+      android_ripple={{ borderless: false, color: colors.rippleOnDark }}
+    />
+  );
+}
 
 export default function TabLayout() {
-  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const side = Math.max(32, (width - BAR_MAX_WIDTH) / 2);
+
   return (
     <Tabs
-      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
+        // On the deep navy bar: amber for the open tab, soft white for the others.
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.navInactive,
+        // Like the website, each tab draws its own logo or serif page title (and the
+        // status-bar inset) instead of a navigation title bar.
         headerShown: false,
-        sceneStyle: { backgroundColor: colors.background },
-        ...motion,
+        // Floating, rounded tab bar in the deep navy. The fill is opaque, so the shadow
+        // follows the rounded shape and nothing shows through behind it.
+        tabBarButton: (props) => <TabButton {...props} />,
+        tabBarStyle: {
+          position: 'absolute',
+          // The navigator's base style sets start/end: 0, and on iOS and Android start/end
+          // win over left/right, so set both or the bar stretches edge to edge.
+          start: side,
+          end: side,
+          left: side,
+          right: side,
+          // Sit above the home indicator / Android navigation buttons, not under them.
+          bottom: Math.max(insets.bottom, 12) + 4,
+          height: BAR_HEIGHT,
+          paddingTop: 0,
+          paddingBottom: 0,
+          borderRadius: BAR_RADIUS,
+          borderTopWidth: 0,
+          backgroundColor: colors.brandDeep,
+          shadowColor: colors.shadow,
+          shadowOpacity: 0.22,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 8,
+        },
+        tabBarItemStyle: {
+          margin: ITEM_INSET,
+          borderRadius: BAR_RADIUS - ITEM_INSET,
+          overflow: 'hidden',
+        },
+        tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.sansMedium, marginTop: 1 },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="search" options={{ title: 'Search' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={ICON_SIZE} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="listings"
+        options={{
+          title: 'Listings',
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'search' : 'search-outline'} size={ICON_SIZE} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={ICON_SIZE} color={color as string} />
+          ),
+        }}
+      />
+      {/* Main's Search and Explore screens stay in the app but are not tabs in this design. */}
+      <Tabs.Screen name="search" options={{ href: null }} />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabButton: { justifyContent: 'center', paddingVertical: 0 },
+});

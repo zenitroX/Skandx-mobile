@@ -1,8 +1,779 @@
-// Old detail route, kept so existing links (skandx://property/<id>, older screens) still work.
-// The detail screen now lives at /listing/[id].
-import { Redirect, useLocalSearchParams } from 'expo-router';
+// Property detail screen: photos, price and auction schedule, property facts, bank
+// documents, verification and risks, with the main actions in a bar at the bottom.
+// Layout and tokens follow DESIGN.md: cards separated by surface and shadow, serif
+// headings, tabular numbers, and the gold button only for the contact CTA.
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Share, StyleSheet, Text,
+  TouchableOpacity, useWindowDimensions, View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default function PropertyRedirect() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <Redirect href={{ pathname: '/listing/[id]', params: { id } }} />;
+import { PlaceholderImage } from '@/components/PlaceholderImage';
+import { StaleNotice } from '@/components/StaleNotice';
+import { TypeBadge } from '@/components/TypeBadge';
+import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
+import { colors } from '@/lib/colors';
+import { config } from '@/lib/config';
+import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
+import type { Listing } from '@/lib/listing';
+import {
+  auctionBadge, keyFacts, NOT_STATED, pageIndex, possessionLabel, repeatsText, statedText,
+  verificationChecks, type KeyFactKind, type VerificationCheck,
+} from '@/lib/propertyDetail';
+import { fonts } from '@/lib/typography';
+import { useAuth } from '@/providers/AuthProvider';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const H_PAD = 16;
+const HERO_HEIGHT = 250;
+
+const FACT_ICONS: Record<KeyFactKind, IconName> = {
+  area: 'resize-outline',
+  builtUp: 'cube-outline',
+  beds: 'bed-outline',
+  baths: 'water-outline',
+  furnishing: 'home-outline',
+};
+
+const money = (value: number | null) => (value == null ? NOT_STATED : formatINR(value));
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/(tabs)/');
 }
+
+export default function PropertyDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data, isLoading, isError, error, refetch, isRefetching } = useAuction(id);
+  const { user } = useAuth();
+  const { data: watchlistIds } = useWatchlistIds();
+  const toggleSaved = useToggleSaved();
+  const insets = useSafeAreaInsets();
+  const [barHeight, setBarHeight] = useState(96);
+
+  const listing = data?.listing;
+  const isSaved = !!listing && (watchlistIds ?? []).includes(listing.id);
+
+  // Record view
+  const userId = user?.id;
+  const listingId = listing?.id;
+  useEffect(() => {
+    if (userId && listingId) {
+      recordView(userId, listingId);
+    }
+  }, [userId, listingId]);
+
+  if (isLoading) return <DetailSkeleton />;
+
+  if (isError || !listing) {
+    return (
+      <ErrorState
+        notFound={(error as any)?.status === 404}
+        retrying={isRefetching}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  const l: Listing = listing;
+
+  async function handleShare() {
+    const webUrl = config.webUrl;
+    const url = webUrl ? `${webUrl}/properties/${l.routeKey}` : null;
+    await Share.share({ title: l.title, message: [l.title, url].filter(Boolean).join('\n') });
+  }
+
+  function handleSave() {
+    if (!user) { router.push('/auth/sign-in'); return; }
+    toggleSaved.mutate({ propertyId: l.id, save: !isSaved });
+  }
+
+  function openAdvisor() {
+    if (!user) { router.push('/auth/sign-in'); return; }
+    router.push({ pathname: '/advisor/[id]', params: { id: l.id } });
+  }
+
+  const openPdf = () => { if (l.noticePdfUrl) void Linking.openURL(l.noticePdfUrl); };
+  const openMap = () => {
+    if (l.locationLine) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.locationLine)}`);
+  };
+
+  const countdown = countdownLabel(l.auctionDate);
+  const emdCountdown = countdownLabel(l.emdLastDate);
+  const possession = possessionLabel(l.possessionType);
+  const facts = keyFacts(l);
+  const checks = verificationChecks(l.verification);
+  const drop = l.priceDropPercentage != null && l.priceDropPercentage > 0 ? Math.round(l.priceDropPercentage) : null;
+  const previousPrice =
+    l.previousReservePrice != null && l.reservePrice != null && l.previousReservePrice > l.reservePrice
+      ? l.previousReservePrice
+      : null;
+
+  const areaDescription = statedText(l.areaDescription);
+  const patta = statedText(l.pattaOrDoorNo);
+  const pincode = statedText(l.pincode);
+  const locationText = statedText(l.locationLine);
+  const districtName = statedText(l.district);
+  const stateName = statedText(l.state);
+  const inspection = statedText(l.inspectionInfo);
+  const description = statedText(l.description);
+  const source = statedText(l.sourcePortal);
+  const showDescription = !!description && !repeatsText(description, areaDescription);
+  const boundaries = (['north', 'east', 'south', 'west'] as const).map((dir) => ({
+    dir,
+    value: statedText(l.boundaries?.[dir] ?? null),
+  }));
+  const hasBoundaries = boundaries.some((b) => b.value);
+  const hasPropertyDetails = !!areaDescription || !!patta || l.surveyNumbers.length > 0 || hasBoundaries;
+
+  return (
+    <View style={styles.screen}>
+      {/* Save and share sit in the navigation header, top right, next to the back arrow */}
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={handleSave}
+                disabled={toggleSaved.isPending}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={!user ? 'Sign in to save' : isSaved ? 'Remove from saved' : 'Save property'}
+                accessibilityState={{ selected: isSaved, disabled: toggleSaved.isPending }}
+              >
+                <Ionicons
+                  name={isSaved ? 'heart' : 'heart-outline'}
+                  size={22}
+                  color={isSaved ? colors.heart : colors.primary}
+                />
+              </Pressable>
+              <Pressable
+                onPress={handleShare}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Share property"
+              >
+                <Ionicons name="share-outline" size={22} color={colors.primary} />
+              </Pressable>
+            </View>
+          ),
+        }}
+      />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: barHeight + 24 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <StaleNotice source={data?.source} />
+
+        <Gallery images={l.images} badge={auctionBadge(countdown)} ended={countdown === 'Ended'} />
+
+        {/* Title block */}
+        <View style={styles.header}>
+          <View style={styles.badges}>
+            <TypeBadge bucket={l.typeBucket} />
+            {possession && <Text style={styles.softPill}>{possession}</Text>}
+          </View>
+          <Text style={styles.title}>{l.title}</Text>
+          {!!l.locationLine && (
+            <View style={styles.locationRow}>
+              <Ionicons name="location-outline" size={16} color={colors.textSecondary} style={styles.locationIcon} />
+              <Text style={styles.location} numberOfLines={3}>{l.locationLine}</Text>
+            </View>
+          )}
+          {facts.length > 0 && (
+            <View style={styles.facts}>
+              {facts.map((f) => (
+                <View key={f.kind} style={styles.fact}>
+                  <Ionicons name={FACT_ICONS[f.kind]} size={14} color={colors.primary} />
+                  <Text style={styles.factText}>{f.label}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Price */}
+        <Card>
+          <Text style={styles.label}>Reserve price</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{money(l.reservePrice)}</Text>
+            {drop != null && (
+              <View style={styles.dropPill}>
+                <Ionicons name="trending-down" size={14} color={colors.warningText} />
+                <Text style={styles.dropText}>{drop}% lower</Text>
+              </View>
+            )}
+          </View>
+          {previousPrice != null && <Text style={styles.was}>Previously {formatINR(previousPrice)}</Text>}
+          <View style={styles.tiles}>
+            <StatTile label="EMD" value={money(l.emdAmount)} />
+            <StatTile label="Bid increment" value={money(l.bidIncrement)} />
+          </View>
+        </Card>
+
+        {/* Schedule */}
+        <Card title="Auction schedule" icon="calendar-outline">
+          <ScheduleRow
+            icon="hammer-outline"
+            label="Auction"
+            value={l.auctionDate ? formatDate(l.auctionDate, true) : NOT_STATED}
+            note={countdown}
+          />
+          <ScheduleRow
+            icon="wallet-outline"
+            label="EMD deadline"
+            value={l.emdLastDate ? formatDate(l.emdLastDate, true) : NOT_STATED}
+            note={emdCountdown === 'Ended' ? 'Closed' : emdCountdown}
+          />
+          {inspection && <ScheduleRow icon="eye-outline" label="Inspection" value={inspection} />}
+          {l.lastConfirmedAt && (
+            <ScheduleRow icon="refresh-outline" label="Last confirmed with the bank" value={formatDate(l.lastConfirmedAt)} />
+          )}
+        </Card>
+
+        {/* Location: the place, its district and state, the pincode, and a map link */}
+        <Card title="Location" icon="location-outline">
+          <Text style={styles.locationText}>{locationText ?? NOT_STATED}</Text>
+          {districtName && <DetailRow label="District" value={districtName} />}
+          {stateName && <DetailRow label="State" value={stateName} />}
+          {pincode && <DetailRow label="Pincode" value={pincode} />}
+          {!!l.locationLine && (
+            <TouchableOpacity style={styles.mapRow} onPress={openMap} activeOpacity={0.7} accessibilityRole="link">
+              <Ionicons name="navigate-outline" size={18} color={colors.primary} />
+              <Text style={styles.mapText}>Open in Maps</Text>
+              <Ionicons name="open-outline" size={16} color={colors.primary} />
+            </TouchableOpacity>
+          )}
+        </Card>
+
+        {/* Property */}
+        {hasPropertyDetails && (
+          <Card title="Property" icon="map-outline">
+            {areaDescription && <DetailRow label="Area" value={areaDescription} />}
+            {patta && <DetailRow label="Patta / door no." value={patta} />}
+            {l.surveyNumbers.length > 0 && <DetailRow label="Survey numbers" value={l.surveyNumbers.join(', ')} />}
+            {hasBoundaries && (
+              <View>
+                <Text style={styles.rowLabel}>Boundaries</Text>
+                <View style={styles.boundaryGrid}>
+                  {boundaries.map(({ dir, value }) => (
+                    <View key={dir} style={styles.boundaryCell}>
+                      <Text style={styles.boundaryDir}>{titleCase(dir)}</Text>
+                      <Text style={styles.boundaryValue}>{value ?? NOT_STATED}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+          </Card>
+        )}
+
+        {showDescription && description && (
+          <Card title="About this property" icon="document-text-outline">
+            <ExpandableText text={description} />
+          </Card>
+        )}
+
+        {/* Bank and documents */}
+        <Card title="Bank and documents" icon="business-outline">
+          <DetailRow label="Bank" value={statedText(l.bankName) ?? NOT_STATED} />
+          <DetailRow label="Branch" value={statedText(l.branchName) ?? NOT_STATED} />
+          {source && <DetailRow label="Source" value={source} />}
+          {l.noticePdfUrl && (
+            <Pressable
+              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+              onPress={openPdf}
+              accessibilityRole="link"
+              accessibilityLabel="Open the bank's sale notice (PDF)"
+            >
+              <IconBadge icon="document-attach-outline" />
+              <View style={styles.flex}>
+                <Text style={styles.linkTitle}>Bank sale notice</Text>
+                <Text style={styles.linkSub}>PDF from the bank</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color={colors.primary} />
+            </Pressable>
+          )}
+        </Card>
+
+        {/* Verification */}
+        {checks.length > 0 && (
+          <Card title="Verification" icon="shield-checkmark-outline">
+            {checks.map((c) => <CheckRow key={c.key} check={c} />)}
+          </Card>
+        )}
+
+        {/* Risks */}
+        {l.riskDisclosures.length > 0 && (
+          <Card title="Risk disclosures" icon="alert-circle-outline" tone="warning">
+            {l.riskDisclosures.map((r, i) => (
+              <View key={i} style={styles.riskRow}>
+                <View style={styles.riskDot} />
+                <Text style={styles.riskText}>{r}</Text>
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {/* Statutory line (DESIGN.md section 8) */}
+        <View style={styles.notice}>
+          <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+          <Text style={styles.noticeText}>
+            SKANDX does not conduct auctions or accept bids. Bids go through the bank&apos;s official portal.
+          </Text>
+        </View>
+      </ScrollView>
+
+      {/* Action bar */}
+      <View
+        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}
+        onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+      >
+        <View style={styles.barButtons}>
+          <View style={styles.barPrice}>
+            <Text style={styles.barLabel}>Reserve price</Text>
+            <Text style={styles.barPriceText} numberOfLines={1}>
+              {l.reservePrice != null ? formatINRCompact(l.reservePrice) : NOT_STATED}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnGold]}
+            onPress={openAdvisor}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+          >
+            <Ionicons name="chatbubbles-outline" size={17} color={colors.onAccent} />
+            <Text style={styles.btnGoldText}>Talk to an advisor</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Gallery({ images, badge, ended }: { images: string[]; badge: string | null; ended: boolean }) {
+  const { width: windowWidth } = useWindowDimensions();
+  const [width, setWidth] = useState(windowWidth - H_PAD * 2);
+  const [index, setIndex] = useState(0);
+
+  return (
+    <View style={styles.hero} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {images.length > 0 ? (
+        <FlatList
+          data={images}
+          keyExtractor={(uri, i) => `${i}-${uri}`}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={(e) => setIndex(pageIndex(e.nativeEvent.contentOffset.x, width, images.length))}
+          getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+          renderItem={({ item, index: i }) => (
+            <Image
+              source={{ uri: item }}
+              style={{ width, height: HERO_HEIGHT }}
+              contentFit="cover"
+              transition={150}
+              recyclingKey={item}
+              accessibilityLabel={`Photo ${i + 1} of ${images.length}`}
+            />
+          )}
+        />
+      ) : (
+        <PlaceholderImage size="full" />
+      )}
+
+      {badge && (
+        <View style={[styles.glassPill, styles.pillTopLeft]}>
+          <Ionicons name="time-outline" size={14} color={ended ? colors.textSecondary : colors.primary} />
+          <Text style={[styles.glassText, !ended && styles.glassTextActive]}>{badge}</Text>
+        </View>
+      )}
+      {images.length > 1 && (
+        <View style={[styles.glassPill, styles.pillBottomRight]}>
+          <Ionicons name="images-outline" size={14} color={colors.textPrimary} />
+          <Text style={styles.glassText}>
+            {index + 1} / {images.length}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Card({
+  title, icon, tone = 'default', children,
+}: { title?: string; icon?: IconName; tone?: 'default' | 'warning'; children: ReactNode }) {
+  const warning = tone === 'warning';
+  return (
+    <View style={[styles.card, warning && styles.cardWarning]}>
+      {title && (
+        <View style={styles.cardHead}>
+          {icon && <IconBadge icon={icon} tone={tone} />}
+          <Text style={[styles.cardTitle, warning && styles.cardTitleWarning]}>{title}</Text>
+        </View>
+      )}
+      <View style={styles.cardBody}>{children}</View>
+    </View>
+  );
+}
+
+function IconBadge({ icon, tone = 'default' }: { icon: IconName; tone?: 'default' | 'warning' }) {
+  const warning = tone === 'warning';
+  return (
+    <View style={[styles.iconBadge, warning && styles.iconBadgeWarning]}>
+      <Ionicons name={icon} size={16} color={warning ? colors.warningText : colors.primary} />
+    </View>
+  );
+}
+
+function StatTile({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.tile}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.tileValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+    </View>
+  );
+}
+
+function ScheduleRow({ icon, label, value, note }: { icon: IconName; label: string; value: string; note?: string | null }) {
+  const past = note === 'Ended' || note === 'Closed';
+  return (
+    <View style={styles.scheduleRow}>
+      <View style={styles.scheduleIcon}>
+        <Ionicons name={icon} size={16} color={colors.textSecondary} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={[styles.scheduleValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+      </View>
+      {note && <Text style={[styles.notePill, past && styles.notePillPast]}>{note}</Text>}
+    </View>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+    </View>
+  );
+}
+
+function CheckRow({ check }: { check: VerificationCheck }) {
+  return (
+    <View style={styles.checkRow}>
+      <Ionicons
+        name={check.done ? 'checkmark-circle' : 'time-outline'}
+        size={20}
+        color={check.done ? colors.success : colors.warning}
+      />
+      <View style={styles.flex}>
+        <Text style={styles.checkLabel}>{check.label}</Text>
+        <Text style={styles.checkMeta}>
+          {check.status}
+          {check.reviewedAt ? ` · ${formatDate(check.reviewedAt)}` : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function ExpandableText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 280;
+  return (
+    <View>
+      <Text style={styles.bodyText} numberOfLines={long && !open ? 5 : undefined}>{text}</Text>
+      {long && (
+        <Pressable onPress={() => setOpen((o) => !o)} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.more}>{open ? 'Show less' : 'Read more'}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <View style={styles.screen} accessibilityLabel="Loading property" accessibilityRole="progressbar">
+      <View style={[styles.hero, styles.skeletonHero]} />
+      <View style={styles.header}>
+        <View style={[styles.skeleton, { width: 96, height: 20 }]} />
+        <View style={[styles.skeleton, { width: '85%', height: 28, marginTop: 14 }]} />
+        <View style={[styles.skeleton, { width: '60%', height: 16, marginTop: 10 }]} />
+      </View>
+      <View style={[styles.card, styles.skeletonCard]}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    </View>
+  );
+}
+
+function ErrorState({ notFound, retrying, onRetry }: { notFound: boolean; retrying: boolean; onRetry(): void }) {
+  return (
+    <View style={[styles.screen, styles.center]}>
+      <View style={styles.errorIcon}>
+        <Ionicons name={notFound ? 'search-outline' : 'cloud-offline-outline'} size={28} color={colors.primary} />
+      </View>
+      <Text style={styles.errorTitle}>{notFound ? 'Property not found' : 'Could not load this property'}</Text>
+      <Text style={styles.errorBody}>
+        {notFound ? 'It may have been removed, or the link is wrong.' : 'Check your connection and try again.'}
+      </Text>
+      {!notFound && (
+        <TouchableOpacity
+          style={[styles.btn, styles.btnPrimary, styles.errorBtn, retrying && styles.disabled]}
+          onPress={onRetry}
+          disabled={retrying}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          {retrying ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.btnPrimaryText}>Try again</Text>}
+        </TouchableOpacity>
+      )}
+      <Pressable onPress={goBack} hitSlop={8} accessibilityRole="button" style={styles.errorBack}>
+        <Text style={styles.more}>Go back</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const cardShadow = {
+  shadowColor: colors.shadow,
+  shadowOpacity: 0.06,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+} as const;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { paddingTop: 8 },
+  flex: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center', padding: 32 },
+  muted: { color: colors.textSecondary, fontFamily: fonts.sans },
+  disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.85 },
+
+  // Gallery
+  hero: {
+    marginHorizontal: H_PAD,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceHover,
+    minHeight: HERO_HEIGHT,
+    justifyContent: 'center',
+  },
+  glassPill: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.glass,
+  },
+  pillTopLeft: { top: 12, left: 12 },
+  pillBottomRight: { bottom: 12, right: 12 },
+  glassText: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  glassTextActive: { color: colors.primary },
+
+  // Title block
+  header: { paddingHorizontal: H_PAD, paddingTop: 16, paddingBottom: 4 },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  softPill: {
+    fontSize: 12,
+    fontFamily: fonts.sansMedium,
+    color: colors.textSecondary,
+    backgroundColor: colors.surfaceHover,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  title: {
+    fontFamily: fonts.serif,
+    fontSize: 26,
+    lineHeight: 32,
+    color: colors.textPrimary,
+    letterSpacing: -0.3,
+    marginTop: 10,
+  },
+  locationRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  locationIcon: { marginTop: 2 },
+  location: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  fact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.primaryLight,
+  },
+  factText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.primary, fontVariant: ['tabular-nums'] },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+
+  // Cards
+  card: {
+    marginHorizontal: H_PAD,
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    ...cardShadow,
+  },
+  cardWarning: { backgroundColor: colors.warningSoft, shadowOpacity: 0, elevation: 0 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+  cardTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary },
+  cardTitleWarning: { color: colors.warningText },
+  cardBody: { gap: 14 },
+  iconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+  },
+  iconBadgeWarning: { backgroundColor: colors.surface },
+
+  // Price
+  label: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary },
+  priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: -8 },
+  price: { fontFamily: fonts.sansBold, fontSize: 30, color: colors.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  dropPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.warningSoft,
+  },
+  dropText: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.warningText },
+  was: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    textDecorationLine: 'line-through',
+    fontVariant: ['tabular-nums'],
+    marginTop: -10,
+  },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, padding: 12, borderRadius: 12, backgroundColor: colors.surfaceSubtle, gap: 4 },
+  tileValue: { fontSize: 16, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+
+  // Rows
+  rowLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary, marginBottom: 3 },
+  rowValue: { fontSize: 15, lineHeight: 21, color: colors.textPrimary, fontFamily: fonts.sans },
+  scheduleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  scheduleIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceSubtle,
+  },
+  scheduleValue: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  notePill: {
+    fontSize: 12,
+    fontFamily: fonts.sansSemi,
+    color: colors.primary,
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  notePillPast: { color: colors.textSecondary, backgroundColor: colors.surfaceHover },
+  boundaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  boundaryCell: { flexGrow: 1, flexBasis: '45%', padding: 10, borderRadius: 10, backgroundColor: colors.surfaceSubtle },
+  boundaryDir: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.textSecondary },
+  boundaryValue: { fontSize: 14, lineHeight: 19, color: colors.textPrimary, marginTop: 2 },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSubtle,
+  },
+  linkTitle: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+  linkSub: { fontSize: 12, color: colors.textSecondary, marginTop: 1 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  checkLabel: { fontSize: 15, fontFamily: fonts.sansMedium, color: colors.textPrimary },
+  checkMeta: { fontSize: 12, color: colors.textSecondary, marginTop: 1, fontVariant: ['tabular-nums'] },
+  riskRow: { flexDirection: 'row', gap: 10 },
+  riskDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning, marginTop: 8 },
+  riskText: { flex: 1, fontSize: 14, lineHeight: 21, color: colors.warningText },
+  bodyText: { fontSize: 15, lineHeight: 23, color: colors.textPrimary, fontFamily: fonts.sans },
+  more: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary, marginTop: 6 },
+  notice: { flexDirection: 'row', gap: 8, marginHorizontal: H_PAD + 4, marginTop: 20 },
+  noticeText: { flex: 1, fontSize: 12, lineHeight: 18, color: colors.textSecondary },
+
+  // Action bar
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 12,
+    paddingHorizontal: H_PAD,
+    backgroundColor: colors.primary,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 12,
+  },
+  barButtons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  barPrice: { flex: 1, minWidth: 0 },
+  barLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onPrimary, opacity: 0.8 },
+  barPriceText: { fontSize: 20, fontFamily: fonts.sansBold, color: colors.onPrimary, fontVariant: ['tabular-nums'] },
+  locationText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.sans, color: colors.textPrimary },
+  mapRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 4 },
+  mapText: { flex: 1, fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary },
+  btn: {
+    flex: 1,
+    height: 52,
+    borderRadius: 26,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  btnGold: { flex: 1.35, backgroundColor: colors.accent },
+  btnGoldText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onAccent },
+  btnPrimary: { backgroundColor: colors.primary },
+  btnPrimaryText: { fontSize: 16, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+
+  // Loading and error
+  skeletonHero: { height: HERO_HEIGHT },
+  skeleton: { borderRadius: 8, backgroundColor: colors.surfaceHover },
+  skeletonCard: { height: 140, alignItems: 'center', justifyContent: 'center' },
+  errorIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+    marginBottom: 16,
+  },
+  errorTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.textPrimary, textAlign: 'center' },
+  errorBody: { fontSize: 15, lineHeight: 22, color: colors.textSecondary, textAlign: 'center', marginTop: 8 },
+  errorBtn: { flex: 0, alignSelf: 'stretch', marginTop: 24 },
+  errorBack: { marginTop: 12 },
+});

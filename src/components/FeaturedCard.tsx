@@ -1,65 +1,73 @@
+// Listing card for the home screen. It shows five things and nothing else: the photo, the
+// property name, the reserve price, the place, and the days to the auction. The whole card is the tap
+// target; everything else (type, bank, verification) is on Listings and the property page.
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
-import { countdownLabel, formatINRCompact } from '@/lib/format';
+import { colors } from '@/lib/colors';
+import { auctionStatus } from '@/lib/display';
+import { formatINRCompact } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import { fonts } from '@/lib/typography';
 import { PlaceholderImage } from './PlaceholderImage';
-import { TypeBadge } from './TypeBadge';
 
-/** Large horizontal card for the home screen's featured row. */
 export function FeaturedCard({ listing, onPress }: { listing: Listing; onPress(): void }) {
-  const styles = useLegacyStyles(makeStyles);
-  const countdown = countdownLabel(listing.auctionDate);
+  // "In 2 days", "In 10 days", "Today" or "Auction closed", counted in Indian calendar days.
+  const auction = auctionStatus(listing.auctionDate)?.text ?? 'To be announced';
 
   return (
-    <TouchableOpacity onPress={onPress} style={styles.card} activeOpacity={0.9}>
-      {listing.hasRealImages ? (
-        <Image
-          source={{ uri: listing.images[0] }}
-          style={styles.image}
-          contentFit="cover"
-          recyclingKey={listing.id}
-        />
-      ) : (
-        <PlaceholderImage size="card" />
-      )}
+    <TouchableOpacity onPress={onPress} style={styles.shadow} activeOpacity={0.9} accessibilityRole="button">
+      <View style={styles.card}>
+        {listing.hasRealImages ? (
+          <Image source={{ uri: listing.images[0] }} style={styles.image} contentFit="cover" recyclingKey={listing.id} />
+        ) : (
+          <PlaceholderImage style={styles.image} />
+        )}
 
-      <View style={styles.body}>
-        <View style={styles.priceRow}>
-          <Text style={styles.price}>{formatINRCompact(listing.reservePrice)}</Text>
-          {!!countdown && <Text style={styles.countdown}>{countdown}</Text>}
-        </View>
-        <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
-        <Text style={styles.location} numberOfLines={1}>{listing.locationLine || '—'}</Text>
-        <View style={styles.metaRow}>
-          <TypeBadge bucket={listing.typeBucket} />
-          {listing.areaSqft != null && (
-            <Text style={styles.meta} numberOfLines={1}>
-              {Math.round(listing.areaSqft).toLocaleString('en-IN')} sq ft
+        <View style={styles.body}>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
+            <Text style={styles.price}>
+              {listing.reservePrice != null ? formatINRCompact(listing.reservePrice) : 'On request'}
             </Text>
-          )}
+          </View>
+          {/* Place and auction date share one line: the place shortens with "…", the date stays whole */}
+          <View style={styles.metaLine}>
+            <View style={styles.place}>
+              <Ionicons name="location" size={15} color={colors.primary} />
+              <Text style={styles.metaText} numberOfLines={1}>{listing.locationLine || 'Location as per notice'}</Text>
+            </View>
+            <View style={styles.date}>
+              <Ionicons name="calendar" size={15} color={colors.accentDeep} />
+              <Text style={[styles.metaText, styles.dateText]}>{auction}</Text>
+            </View>
+          </View>
         </View>
       </View>
     </TouchableOpacity>
   );
 }
 
-const makeStyles = (colors: LegacyColors) => StyleSheet.create({
-  card: {
-    width: 260,
-    backgroundColor: colors.surface,
+const styles = StyleSheet.create({
+  shadow: {
     borderRadius: 16,
-    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
-  image: { height: 150, width: '100%' },
-  body: { padding: 12, gap: 4 },
-  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  price: { fontFamily: fonts.sansBold, fontSize: 17, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  countdown: { fontSize: 12, color: colors.primary, fontFamily: fonts.sansMedium },
-  title: { fontFamily: fonts.sansSemi, fontSize: 14, color: colors.textPrimary },
-  location: { fontSize: 12, color: colors.textSecondary },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  meta: { fontSize: 12, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
+  card: { borderRadius: 16, overflow: 'hidden' },
+  image: { width: '100%', aspectRatio: 16 / 10, height: undefined },
+  body: { paddingHorizontal: 16, paddingVertical: 14, gap: 6 },
+  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  title: { flex: 1, fontFamily: fonts.serif, fontSize: 17, color: colors.textPrimary },
+  price: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  place: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  date: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metaText: { flexShrink: 1, fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary },
+  dateText: { fontVariant: ['tabular-nums'] },
 });

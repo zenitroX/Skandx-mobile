@@ -4,17 +4,32 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthField } from '@/components/AuthField';
+import { colors } from '@/lib/colors';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '@/lib/password';
-import { exchangeCodeOnce, supabase } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { fonts } from '@/lib/typography';
-import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 
 type Param = string | string[] | undefined;
+
+// A code can be exchanged only once. Remounts (and React's doubled effects in development)
+// reuse the first exchange instead of sending a second one that Supabase would reject.
+const exchanges = new Map<string, Promise<void>>();
+
+function exchangeOnce(code: string): Promise<void> {
+  let pending = exchanges.get(code);
+  if (!pending) {
+    pending = supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+      if (error) throw error;
+    });
+    exchanges.set(code, pending);
+  }
+  return pending;
+}
 
 function firstParam(value: Param): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
@@ -26,8 +41,6 @@ function messageOf(e: unknown, fallback: string): string {
 }
 
 export default function ResetPasswordScreen() {
-  const colors = useLegacyColors();
-  const styles = useLegacyStyles(makeStyles);
   const params = useLocalSearchParams<{ code?: Param; error?: Param; error_description?: Param }>();
   const code = Array.isArray(params.code) ? params.code[0] : params.code;
   const paramError = firstParam(params.error_description) ?? firstParam(params.error);
@@ -43,8 +56,7 @@ export default function ResetPasswordScreen() {
   useEffect(() => {
     if (!code || paramError) return;
     let active = true;
-    // exchangeCodeOnce: a code works once, and remounts must reuse the first exchange.
-    exchangeCodeOnce(code).then(
+    exchangeOnce(code).then(
       () => { if (active) setReady(true); },
       (e: unknown) => { if (active) setExchangeError(messageOf(e, 'This reset link is invalid or has expired.')); },
     );
@@ -128,7 +140,7 @@ export default function ResetPasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>Set a new password</Text>
           <Text style={styles.sub}>Use at least {MIN_PASSWORD_LENGTH} characters.</Text>
@@ -175,7 +187,7 @@ export default function ResetPasswordScreen() {
   );
 }
 
-const makeStyles = (colors: LegacyColors) => StyleSheet.create({
+const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   inner: { flexGrow: 1, padding: 24, paddingTop: 56, paddingBottom: 32 },

@@ -92,11 +92,7 @@ export function ListingFeed({
       renderItem={({ item, index }) => (
         <ListingCard
           listing={item}
-          scope={scope}
-          index={index}
-          onPress={openListing}
-          liked={likes.isLiked(item.id)}
-          onLikeChange={onLike}
+          onPress={() => openListing(item, '')}
         />
       )}
       onScroll={onScroll}
