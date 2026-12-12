@@ -1,0 +1,192 @@
+// Listing card, laid out like the website's PropertyCard (skandx-frontend):
+// photo, Verified + type tags with save/share, serif title, place and bank,
+// a price/date panel, then "Contact" (navy) and "View Details" (gold).
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+import { useToggleSaved, useWatchlistIds } from '@/hooks/queries';
+import { colors } from '@/lib/colors';
+import { possessionLine } from '@/lib/display';
+import { formatDate, formatINR, formatINRCompact } from '@/lib/format';
+import type { Listing } from '@/lib/listing';
+import { shareListing } from '@/lib/share';
+import { fonts } from '@/lib/typography';
+import { useAuth } from '@/providers/AuthProvider';
+import { PlaceholderImage } from './PlaceholderImage';
+import { TypeBadge, VerifiedBadge } from './TypeBadge';
+
+interface Props {
+  listing: Listing;
+  onPress(): void;
+}
+
+export function ListingCard({ listing, onPress }: Props) {
+  const { user } = useAuth();
+  const { data: savedIds } = useWatchlistIds();
+  const toggleSaved = useToggleSaved();
+  const saved = !!savedIds?.includes(listing.id);
+
+  function onSave() {
+    if (!user) { router.push('/auth/sign-in'); return; }
+    toggleSaved.mutate({ propertyId: listing.id, save: !saved });
+  }
+
+  function onContact() {
+    if (!user) { router.push('/auth/sign-in'); return; }
+    router.push({ pathname: '/advisor/[id]', params: { id: listing.id } });
+  }
+
+  const auctionDate = listing.auctionDate ? formatDate(listing.auctionDate) : 'To be announced';
+
+  return (
+    <View style={styles.shadow}>
+      <View style={styles.card}>
+        <Pressable onPress={onPress} accessibilityRole="imagebutton" accessibilityLabel={`Open ${listing.title}`}>
+          {listing.hasRealImages ? (
+            <Image source={{ uri: listing.images[0] }} style={styles.image} contentFit="cover" recyclingKey={listing.id} />
+          ) : (
+            <PlaceholderImage style={styles.image} />
+          )}
+        </Pressable>
+
+        <View style={styles.header}>
+          <View style={styles.tagRow}>
+            <View style={styles.tags}>
+              <VerifiedBadge verified={listing.verified} />
+              <TypeBadge bucket={listing.typeBucket} />
+            </View>
+            <View style={styles.iconRow}>
+              <TouchableOpacity
+                onPress={onSave}
+                style={styles.iconBtn}
+                accessibilityRole="button"
+                accessibilityLabel={saved ? 'Remove from saved' : 'Save property'}
+                accessibilityState={{ selected: saved }}
+              >
+                <Ionicons name={saved ? 'heart' : 'heart-outline'} size={21} color={saved ? colors.heart : colors.textSecondary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => void shareListing(listing)}
+                style={styles.iconBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Share property"
+              >
+                <Ionicons name="share-social-outline" size={20} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <Text style={styles.title} numberOfLines={2} onPress={onPress}>{listing.title}</Text>
+
+          <View style={styles.meta}>
+            <View style={styles.metaRow}>
+              <Ionicons name="location-outline" size={14} color={colors.land} />
+              <Text style={styles.metaText} numberOfLines={1}>{listing.locationLine || 'Location as per notice'}</Text>
+            </View>
+            {!!listing.bankName && (
+              <View style={styles.metaRow}>
+                <Ionicons name="business-outline" size={14} color={colors.land} />
+                <Text style={styles.metaText} numberOfLines={1}>{listing.bankName}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.panel}>
+          <View style={styles.panelCol}>
+            <Text style={styles.panelLabel}>RESERVE PRICE</Text>
+            <Text style={styles.price} numberOfLines={1}>{formatINR(listing.reservePrice)}</Text>
+            {listing.reservePrice != null && (
+              <Text style={styles.panelSub} numberOfLines={1}>{formatINRCompact(listing.reservePrice)}</Text>
+            )}
+          </View>
+          <View style={[styles.panelCol, styles.panelColRight]}>
+            <Text style={styles.panelLabel}>AUCTION DATE</Text>
+            <View style={styles.dateRow}>
+              <Ionicons name="calendar-outline" size={14} color={colors.land} />
+              <Text style={styles.date} numberOfLines={1}>{auctionDate}</Text>
+            </View>
+            <Text style={styles.panelSub} numberOfLines={1}>{possessionLine(listing.possessionType)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <TouchableOpacity style={styles.contactBtn} onPress={onContact} activeOpacity={0.85} accessibilityRole="button">
+            <Ionicons name="call" size={15} color={colors.onPrimary} />
+            <Text style={styles.contactText}>Contact</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.viewBtn} onPress={onPress} activeOpacity={0.85} accessibilityRole="button">
+            <Text style={styles.viewText}>View Details</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // The shadow sits on an outer view: iOS clips shadows on a view with overflow hidden.
+  shadow: {
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  card: { borderRadius: 14, overflow: 'hidden', backgroundColor: colors.surface },
+  image: { width: '100%', aspectRatio: 16 / 9, height: undefined },
+
+  header: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 8 },
+  tagRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', marginRight: -8 },
+  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: fonts.serif, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
+  meta: { gap: 4 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metaText: { flex: 1, fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary },
+
+  panel: {
+    flexDirection: 'row',
+    gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceSubtle,
+  },
+  panelCol: { flex: 1, minWidth: 0 },
+  panelColRight: { paddingLeft: 4 },
+  panelLabel: { fontSize: 10, fontFamily: fonts.sansSemi, letterSpacing: 0.8, color: colors.textSecondary },
+  price: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, marginTop: 2, fontVariant: ['tabular-nums'] },
+  panelSub: { fontSize: 11, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 2, fontVariant: ['tabular-nums'] },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  date: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+
+  footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  contactBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  contactText: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+  viewBtn: {
+    height: 42,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewText: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.onAccent },
+});

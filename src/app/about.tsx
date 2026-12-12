@@ -1,6 +1,8 @@
 import { ScrollView, View, Text, StyleSheet, Linking, Pressable, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import Constants from 'expo-constants';
+import { useStats } from '@/hooks/queries';
+import { formatINRCompact, formatIndianNumber } from '@/lib/format';
 import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 
 // No made-up fallback: show a dash if the version cannot be read.
@@ -32,6 +34,24 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+const count = (n: number | null | undefined) => (n == null ? '—' : formatIndianNumber(n));
+
+/** Platform numbers from /stats (from the main branch's About), in the screen's own rows. */
+function StatsSection() {
+  const s = useStats().data?.data;
+  return (
+    <Section title="SKANDX in numbers">
+      <Row label="Assets listed" value={count(s?.assets_listed)} />
+      <Row label="Auctions tracked" value={count(s?.auctions_tracked)} />
+      <Row
+        label="Auctioned asset value"
+        value={s?.auctioned_asset_value == null ? '—' : formatINRCompact(s.auctioned_asset_value)}
+      />
+      <Row label="Registered buyers" value={count(s?.registered_buyers)} />
+    </Section>
+  );
+}
+
 export default function AboutScreen() {
   const styles = useLegacyStyles(makeStyles);
   return (
@@ -44,6 +64,8 @@ export default function AboutScreen() {
           <Text style={styles.tagline}>India&apos;s bank auction property marketplace</Text>
           <Text style={styles.version}>Version {APP_VERSION}</Text>
         </View>
+
+        <StatsSection />
 
         <Section title="What is SKANDX?">
           <Text style={styles.body}>

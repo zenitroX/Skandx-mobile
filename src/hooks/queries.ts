@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 
 import { api } from '@/lib/api';
 import { mapListing, type Listing } from '@/lib/listing';
+import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from '@/lib/siteSettings';
 import { supabase } from '@/lib/supabase';
 import type { AuctionFilters, CreateLeadBody } from '@/lib/types';
 import { useAuth } from '@/providers/AuthProvider';
@@ -14,6 +15,7 @@ export const queryKeys = {
   byIds: (ids: string[]) => ['auctions-by-ids', [...ids].sort()] as const,
   districts: ['districts'] as const,
   stats: ['stats'] as const,
+  siteSettings: ['site-settings'] as const,
   closingSoon: ['closing-soon'] as const,
   facets: ['facets'] as const,
   myLeads: (uid?: string) => ['my-leads', uid] as const,
@@ -96,6 +98,24 @@ export function useStats() {
     queryFn: ({ signal }) => api.stats(signal),
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * Advisory desk contact details and bidding portals from Supabase `site_settings`, the table
+ * the website reads. Shows the built-in defaults at once and if the table can't be read.
+ */
+export function useSiteSettings() {
+  const { data } = useQuery({
+    queryKey: queryKeys.siteSettings,
+    queryFn: async () => {
+      const { data: rows, error } = await supabase.from('site_settings').select('key, value');
+      if (error) throw error;
+      return mergeSiteSettings(rows);
+    },
+    staleTime: 30 * 60_000,
+    retry: 1,
+  });
+  return data ?? DEFAULT_SITE_SETTINGS;
 }
 
 export function useMyLeads() {

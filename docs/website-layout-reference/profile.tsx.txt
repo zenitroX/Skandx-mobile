@@ -1,0 +1,511 @@
+// Profile screen, laid out like the website's Account Overview (skandx-frontend DashboardView):
+// greeting, profile card with buying criteria, the advisory desk card, then the watchlist,
+// recently viewed and advisor requests.
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { StatusBarScrim } from '@/components/StatusBarScrim';
+import {
+  useAuctionsByIds, useMyLeads, useRecentlyViewedIds, useSiteSettings,
+  useToggleSaved, useWatchlistIds,
+} from '@/hooks/queries';
+import { colors } from '@/lib/colors';
+import { assetTypeLabel, auctionStatus, buyerProfile, firstName, greeting, type AuctionTone } from '@/lib/display';
+import { formatDate, formatINRCompact, titleCase } from '@/lib/format';
+import type { Listing } from '@/lib/listing';
+import { parsePhone } from '@/lib/phone';
+import { telHref, whatsappHref } from '@/lib/siteSettings';
+import { fonts } from '@/lib/typography';
+import type { ProfileMetadata } from '@/providers/AuthProvider';
+import { useAuth } from '@/providers/AuthProvider';
+
+type Tab = 'watchlist' | 'recent' | 'requests';
+
+const TONE: Record<AuctionTone, { bg: string; fg: string }> = {
+  closed: { bg: colors.neutralSoft, fg: colors.neutralText },
+  today: { bg: colors.errorSoft, fg: colors.errorText },
+  soon: { bg: colors.warningSoft, fg: colors.warningText },
+  later: { bg: colors.primaryLight, fg: colors.primary },
+};
+
+const LEAD_TONE: Record<string, { bg: string; fg: string }> = {
+  REQUEST_RECEIVED: { bg: colors.primaryLight, fg: colors.primary },
+  CONTACTED: { bg: colors.warningSoft, fg: colors.warningText },
+  IN_PROGRESS: { bg: colors.primaryLight, fg: colors.primary },
+  CLOSED: { bg: colors.successSoft, fg: colors.successText },
+};
+
+const openProperty = (l: Listing) => router.push({ pathname: '/property/[id]', params: { id: l.routeKey } });
+
+export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
+  const { user, profile: meta, updateProfile, signOut, initializing } = useAuth();
+  const profile = buyerProfile(meta);
+  const [tab, setTab] = useState<Tab>('watchlist');
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(profile.name ?? '');
+  const [phone, setPhone] = useState(profile.phone ?? '');
+  const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const { data: savedIds } = useWatchlistIds();
+
+  const scrollPad = { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 110 };
+
+  if (initializing) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
+
+  if (!user) {
+    return (
+      <View style={styles.screen}>
+        <ScrollView contentContainerStyle={[styles.content, scrollPad]}>
+          <Text style={styles.pageTitle} accessibilityRole="header">Your SKANDX account</Text>
+          <Text style={styles.pageSub}>Sign in to view your watchlist, buying criteria and advisor requests.</Text>
+          <View style={[styles.card, styles.guestCard]}>
+            <TouchableOpacity style={styles.primaryBtn} onPress={() => router.push('/auth/sign-in')} activeOpacity={0.85}>
+              <Text style={styles.primaryBtnText}>Sign in</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.softBtn} onPress={() => router.push('/auth/sign-up')} activeOpacity={0.85}>
+              <Text style={styles.softBtnText}>Create account</Text>
+            </TouchableOpacity>
+          </View>
+          <AdvisoryDeskCard />
+          <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/about')}>
+            <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
+            <Text style={styles.linkText}>About SKANDX</Text>
+          </TouchableOpacity>
+        </ScrollView>
+        <StatusBarScrim />
+      </View>
+    );
+  }
+
+  async function saveProfile() {
+    setProfileError(null);
+    if (phone.trim()) {
+      const parsed = parsePhone(phone);
+      if (!parsed.valid) { setProfileError(parsed.error ?? 'Invalid phone.'); return; }
+    }
+    setSaving(true);
+    try {
+      // The website reads `name`, older app builds `full_name`: keep both in step.
+      const fullName = name.trim() || undefined;
+      const update: ProfileMetadata = { name: fullName, full_name: fullName, phone: phone.trim() || undefined };
+      await updateProfile(update);
+      setEditing(false);
+    } catch (e: any) {
+      setProfileError(e.message ?? 'Save failed.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const who = firstName(profile.name, user.email);
+  const initial = (profile.name?.[0] ?? user.email?.[0] ?? '?').toUpperCase();
+  // Same rule as the website: phone and city on file means "Verified bidder".
+  const complete = profile.complete;
+  const savedCount = savedIds?.length ?? 0;
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={[styles.content, scrollPad]} keyboardShouldPersistTaps="handled">
+        <Text style={styles.pageTitle} accessibilityRole="header">
+          {greeting()}{who ? `, ${who}` : ''}
+        </Text>
+        <Text style={styles.pageSub}>Your watchlist, buying criteria and advisory desk in one place.</Text>
+        <TouchableOpacity style={styles.exploreBtn} onPress={() => router.push('/(tabs)/listings')} activeOpacity={0.85}>
+          <Ionicons name="search" size={16} color={colors.onPrimary} />
+          <Text style={styles.exploreText}>Explore Auctions</Text>
+        </TouchableOpacity>
+
+        {/* Profile card */}
+        <View style={[styles.card, styles.profileCard]}>
+          <View style={styles.profileHead}>
+            <View style={[styles.ring, { borderColor: complete ? colors.success : colors.accent }]}>
+              <View style={styles.avatar}>
+                {profile.avatarUrl ? (
+                  <Image source={{ uri: profile.avatarUrl }} style={styles.avatarImage} contentFit="cover" />
+                ) : (
+                  <Text style={styles.avatarText}>{initial}</Text>
+                )}
+              </View>
+            </View>
+            <View style={styles.profileInfo}>
+              <Text style={styles.userName} numberOfLines={1}>{profile.name ?? 'Add your name'}</Text>
+              <View style={[styles.pill, { backgroundColor: complete ? colors.successSoft : colors.warningSoft }]}>
+                <Ionicons
+                  name={complete ? 'checkmark-circle' : 'alert-circle-outline'}
+                  size={13}
+                  color={complete ? colors.successText : colors.warningText}
+                />
+                <Text style={[styles.pillText, { color: complete ? colors.successText : colors.warningText }]}>
+                  {complete ? 'Verified bidder' : 'Profile incomplete'}
+                </Text>
+              </View>
+              <Text style={styles.userEmail} numberOfLines={1}>{user.email}</Text>
+              {!!profile.phone && (
+                <View style={styles.phoneRow}>
+                  <Ionicons name="call-outline" size={14} color={colors.textSecondary} />
+                  <Text style={styles.userEmail}>{profile.phone}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.editPill}
+            onPress={() => { setName(profile.name ?? ''); setPhone(profile.phone ?? ''); setProfileError(null); setEditing(!editing); }}
+            accessibilityRole="button"
+          >
+            <Ionicons name={editing ? 'close' : 'create-outline'} size={14} color={colors.primary} />
+            <Text style={styles.editPillText}>{editing ? 'Cancel' : 'Edit profile'}</Text>
+          </TouchableOpacity>
+
+          {editing && (
+            <View style={styles.editForm}>
+              {profileError && <Text style={styles.formError}>{profileError}</Text>}
+              <TextInput style={styles.input} placeholder="Full name" placeholderTextColor={colors.textTertiary} value={name} onChangeText={setName} />
+              <TextInput style={styles.input} placeholder="Phone" placeholderTextColor={colors.textTertiary} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+              <TouchableOpacity style={[styles.primaryBtn, saving && { opacity: 0.6 }]} onPress={saveProfile} disabled={saving}>
+                {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.primaryBtnText}>Save Profile</Text>}
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <View style={styles.criteria}>
+            <Text style={styles.criteriaTitle}>Buying criteria</Text>
+            <Criterion icon="location-outline" label="Location" value={profile.city ?? 'Not set'} />
+            <Criterion icon="business-outline" label="Asset type" value={assetTypeLabel(profile.assetType)} />
+            <Criterion icon="cash-outline" label="Budget" value={profile.budget ?? 'Not set'} />
+          </View>
+        </View>
+
+        <AdvisoryDeskCard />
+
+        {/* Watchlist, recent, requests */}
+        <View style={styles.segment}>
+          {(['watchlist', 'recent', 'requests'] as Tab[]).map((t) => (
+            <TouchableOpacity
+              key={t}
+              style={[styles.segBtn, tab === t && styles.segBtnOn]}
+              onPress={() => setTab(t)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t }}
+            >
+              <Text style={[styles.segLabel, tab === t && styles.segLabelOn]}>
+                {t === 'watchlist' ? `Saved${savedCount ? ` (${savedCount})` : ''}` : t === 'recent' ? 'Recent' : 'Requests'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View style={[styles.card, styles.listCard]}>
+          {tab === 'watchlist' && <WatchlistTab />}
+          {tab === 'recent' && <RecentTab />}
+          {tab === 'requests' && <RequestsTab />}
+        </View>
+
+        <TouchableOpacity style={styles.linkRow} onPress={() => router.push('/about')}>
+          <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
+          <Text style={styles.linkText}>About SKANDX</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.linkRow} onPress={() => signOut()}>
+          <Ionicons name="log-out-outline" size={18} color={colors.error} />
+          <Text style={[styles.linkText, { color: colors.error }]}>Log out</Text>
+        </TouchableOpacity>
+      </ScrollView>
+      <StatusBarScrim />
+    </View>
+  );
+}
+
+function Criterion({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
+  return (
+    <View style={styles.criterion}>
+      <View style={styles.criterionIcon}>
+        <Ionicons name={icon} size={17} color={colors.primary} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.criterionLabel}>{label}</Text>
+        <Text style={styles.criterionValue} numberOfLines={1}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** The website's navy "Advisory desk online" card: call the hotline or open WhatsApp. */
+function AdvisoryDeskCard() {
+  const { contact } = useSiteSettings();
+  const tel = telHref(contact);
+  const wa = whatsappHref(contact);
+
+  return (
+    <View style={styles.desk}>
+      <View style={styles.deskOnline}>
+        <View style={styles.onlineDot} />
+        <Text style={styles.deskOnlineText}>Advisory desk online</Text>
+      </View>
+      <Text style={styles.deskTitle}>Need a second look before you bid?</Text>
+      <Text style={styles.deskBody}>Title checks, site inspections and EMD scheduling with our legal desk.</Text>
+      {!!tel && (
+        <TouchableOpacity style={styles.deskCall} onPress={() => void Linking.openURL(tel)} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={`Call ${contact.hotline_display}`}>
+          <Ionicons name="call" size={17} color={colors.onAccent} />
+          <Text style={styles.deskCallText}>{contact.hotline_display}</Text>
+        </TouchableOpacity>
+      )}
+      {!!wa && (
+        <TouchableOpacity style={styles.deskWa} onPress={() => void Linking.openURL(wa)} activeOpacity={0.85} accessibilityRole="button">
+          <Ionicons name="logo-whatsapp" size={17} color={colors.onPrimary} />
+          <Text style={styles.deskWaText}>WhatsApp us</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+function WatchRow({ listing, trailing }: { listing: Listing; trailing?: ReactNode }) {
+  const status = auctionStatus(listing.auctionDate);
+  const tone = status ? TONE[status.tone] : null;
+  const sub = [listing.locationLine, listing.bankName].filter(Boolean).join(' · ');
+
+  return (
+    <TouchableOpacity style={styles.row} onPress={() => openProperty(listing)} activeOpacity={0.8}>
+      {listing.hasRealImages ? (
+        <Image source={{ uri: listing.images[0] }} style={styles.thumb} contentFit="cover" recyclingKey={listing.id} />
+      ) : (
+        <View style={[styles.thumb, styles.thumbEmpty]}>
+          <Ionicons name="business-outline" size={20} color={colors.textDisabled} />
+        </View>
+      )}
+      <View style={styles.rowBody}>
+        <View style={styles.rowTitleLine}>
+          <Text style={styles.rowTitle} numberOfLines={1}>{listing.title}</Text>
+          {trailing}
+        </View>
+        {!!sub && <Text style={styles.rowSub} numberOfLines={1}>{sub}</Text>}
+        <View style={styles.rowFoot}>
+          <Text style={styles.rowPrice}>
+            {formatINRCompact(listing.reservePrice)}
+            <Text style={styles.rowDate}>{listing.auctionDate ? `  ·  ${formatDate(listing.auctionDate)}` : ''}</Text>
+          </Text>
+          {status && tone && (
+            <View style={[styles.statusPill, { backgroundColor: tone.bg }]}>
+              <Text style={[styles.statusText, { color: tone.fg }]}>{status.text}</Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function WatchlistTab() {
+  const { data: ids, isLoading } = useWatchlistIds();
+  const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
+  const toggleSaved = useToggleSaved();
+
+  if (isLoading || loadingListings) return <ActivityIndicator color={colors.primary} style={styles.loading} />;
+  if (!ids?.length) return <Empty text="No saved properties yet. Tap the heart on a listing to save it." />;
+
+  return (
+    <View>
+      {(listings ?? []).map((l) => (
+        <WatchRow
+          key={l.id}
+          listing={l}
+          trailing={
+            <TouchableOpacity
+              onPress={() => toggleSaved.mutate({ propertyId: l.id, save: false })}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${l.title} from saved`}
+            >
+              <Ionicons name="heart" size={18} color={colors.heart} />
+            </TouchableOpacity>
+          }
+        />
+      ))}
+    </View>
+  );
+}
+
+function RecentTab() {
+  const { data: ids, isLoading } = useRecentlyViewedIds();
+  const { data: listings, isLoading: loadingListings } = useAuctionsByIds(ids ?? []);
+
+  if (isLoading || loadingListings) return <ActivityIndicator color={colors.primary} style={styles.loading} />;
+  if (!ids?.length) return <Empty text="No recently viewed properties." />;
+
+  return <View>{(listings ?? []).map((l) => <WatchRow key={l.id} listing={l} />)}</View>;
+}
+
+function RequestsTab() {
+  const { data: leads, isLoading } = useMyLeads();
+
+  if (isLoading) return <ActivityIndicator color={colors.primary} style={styles.loading} />;
+  if (!leads?.length) return <Empty text="No advisor requests yet. Tap Contact on a listing to ask our desk." />;
+
+  return (
+    <View>
+      {leads.map((lead) => {
+        const tone = LEAD_TONE[lead.status] ?? { bg: colors.neutralSoft, fg: colors.neutralText };
+        return (
+          <View key={lead.id} style={styles.leadRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle} numberOfLines={1}>{lead.propertyTitle ?? lead.propertyId}</Text>
+              <Text style={styles.rowSub}>{titleCase(lead.inquiryType)}  ·  {formatDate(lead.createdAt)}</Text>
+            </View>
+            <View style={[styles.statusPill, { backgroundColor: tone.bg }]}>
+              <Text style={[styles.statusText, { color: tone.fg }]}>{titleCase(lead.status)}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <Text style={styles.empty}>{text}</Text>;
+}
+
+const cardShadow = {
+  backgroundColor: colors.surface,
+  borderRadius: 16,
+  shadowColor: colors.shadow,
+  shadowOpacity: 0.06,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+} as const;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+  content: { paddingHorizontal: 16 },
+  card: cardShadow,
+
+  pageTitle: { fontFamily: fonts.serif, fontSize: 30, lineHeight: 36, letterSpacing: -0.5, color: colors.textPrimary },
+  pageSub: { fontSize: 14, lineHeight: 20, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 6 },
+  exploreBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    marginTop: 14,
+  },
+  exploreText: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+
+  guestCard: { padding: 16, gap: 10, marginTop: 20 },
+  primaryBtn: { height: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  primaryBtnText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+  softBtn: { height: 48, borderRadius: 12, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  softBtnText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.primary },
+
+  profileCard: { padding: 16, marginTop: 20, gap: 14 },
+  profileHead: { flexDirection: 'row', gap: 14, paddingRight: 96 },
+  ring: { width: 72, height: 72, borderRadius: 36, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 60, height: 60, borderRadius: 30, overflow: 'hidden', backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarImage: { width: '100%', height: '100%' },
+  avatarText: { fontSize: 24, fontFamily: fonts.serif, color: colors.onPrimary },
+  profileInfo: { flex: 1, gap: 4 },
+  userName: { fontSize: 18, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+  pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  pillText: { fontSize: 12, fontFamily: fonts.sansMedium },
+  userEmail: { fontSize: 13, fontFamily: fonts.sans, color: colors.textSecondary },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  editPill: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: colors.primaryLight,
+  },
+  editPillText: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.primary },
+  editForm: { gap: 10 },
+  formError: { color: colors.error, fontSize: 13 },
+  input: {
+    height: 46,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    fontSize: 14,
+    fontFamily: fonts.sans,
+    color: colors.textPrimary,
+    backgroundColor: colors.surfaceSubtle,
+  },
+
+  criteria: { borderRadius: 12, padding: 14, gap: 12, backgroundColor: colors.surfaceSubtle },
+  criteriaTitle: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+  criterion: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  criterionIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight },
+  criterionLabel: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary },
+  criterionValue: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+
+  desk: { marginTop: 16, padding: 18, gap: 10, borderRadius: 16, backgroundColor: colors.primary },
+  deskOnline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.online },
+  deskOnlineText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.onPrimary, opacity: 0.9 },
+  deskTitle: { fontFamily: fonts.serif, fontSize: 21, lineHeight: 26, color: colors.onPrimary },
+  deskBody: { fontSize: 14, lineHeight: 21, fontFamily: fonts.sans, color: colors.onPrimary, opacity: 0.88 },
+  deskCall: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: colors.accent,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  deskCallText: { fontSize: 16, fontFamily: fonts.sansBold, color: colors.onAccent, fontVariant: ['tabular-nums'] },
+  deskWa: {
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.onPrimaryLine,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  deskWaText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onPrimary },
+
+  segment: { flexDirection: 'row', marginTop: 24, marginBottom: 10, padding: 4, borderRadius: 12, backgroundColor: colors.surfaceHover },
+  segBtn: { flex: 1, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segBtnOn: { backgroundColor: colors.surface, shadowColor: colors.shadow, shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segLabel: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textSecondary },
+  segLabelOn: { fontFamily: fonts.sansSemi, color: colors.primary },
+
+  listCard: { paddingHorizontal: 14, paddingVertical: 4 },
+  loading: { marginVertical: 28 },
+  empty: { textAlign: 'center', fontSize: 13, lineHeight: 19, fontFamily: fonts.sans, color: colors.textSecondary, marginVertical: 28, paddingHorizontal: 12 },
+  row: { flexDirection: 'row', gap: 12, paddingVertical: 12 },
+  thumb: { width: 60, height: 60, borderRadius: 10 },
+  thumbEmpty: { backgroundColor: colors.surfaceHover, alignItems: 'center', justifyContent: 'center' },
+  rowBody: { flex: 1, minWidth: 0, gap: 3 },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowTitle: { flex: 1, fontSize: 14, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+  rowSub: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary },
+  rowFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 },
+  rowPrice: { flexShrink: 1, fontSize: 13, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  rowDate: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  statusText: { fontSize: 11, fontFamily: fonts.sansSemi },
+  leadRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 4, marginTop: 8 },
+  linkText: { fontSize: 14, fontFamily: fonts.sansMedium, color: colors.textSecondary },
+});
