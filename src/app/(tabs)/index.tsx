@@ -7,9 +7,11 @@ import { useState } from 'react';
 import {
   ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FeaturedCard } from '@/components/FeaturedCard';
+import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
 import { StatusBarScrim } from '@/components/StatusBarScrim';
 import { useClosingSoon, useSiteSettings } from '@/hooks/queries';
@@ -36,6 +38,7 @@ const openFilters = () => openListings({ open: 'filters', at: String(Date.now())
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { scrollY, onScroll } = useRevealScroll();
   const closingSoon = useClosingSoon();
   const settings = useSiteSettings();
   const [refreshing, setRefreshing] = useState(false);
@@ -50,7 +53,9 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{ paddingTop: insets.top + 8 }}
         refreshControl={
           <RefreshControl
@@ -121,11 +126,12 @@ export default function HomeScreen() {
         {listings.length > 0 ? (
           <View style={styles.list}>
             {listings.map((item) => (
-              <FeaturedCard
-                key={item.id}
-                listing={item}
-                onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
-              />
+              <Reveal key={item.id} scrollY={scrollY}>
+                <FeaturedCard
+                  listing={item}
+                  onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
+                />
+              </Reveal>
             ))}
           </View>
         ) : closingSoon.isLoading ? (
@@ -142,7 +148,7 @@ export default function HomeScreen() {
 
         {/* Room for the floating tab bar */}
         <View style={{ height: insets.bottom + 96 }} />
-      </ScrollView>
+      </Animated.ScrollView>
       <StatusBarScrim />
     </View>
   );

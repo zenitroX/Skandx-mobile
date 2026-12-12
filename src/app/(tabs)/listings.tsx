@@ -3,11 +3,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
+import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
 import { StatusBarScrim } from '@/components/StatusBarScrim';
 import { colors } from '@/lib/colors';
@@ -65,6 +67,7 @@ const activeCount = (f: Filters) => f.districts.length + f.types.length + f.bank
 
 export default function ListingsScreen() {
   const insets = useSafeAreaInsets();
+  const { scrollY, onScroll } = useRevealScroll();
   const params = useLocalSearchParams<{ district?: string; type?: TypeBucket; open?: string; at?: string }>();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<SortOption>('deadline_asc');
@@ -115,8 +118,10 @@ export default function ListingsScreen() {
 
   return (
     <View style={styles.safe}>
-      <FlatList
+      <Animated.FlatList
         data={listings}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}
         keyboardShouldPersistTaps="handled"
@@ -196,10 +201,12 @@ export default function ListingsScreen() {
         }
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         renderItem={({ item }) => (
-          <ListingCard
-            listing={item}
-            onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
-          />
+          <Reveal scrollY={scrollY}>
+            <ListingCard
+              listing={item}
+              onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
+            />
+          </Reveal>
         )}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
