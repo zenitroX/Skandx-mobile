@@ -3,7 +3,7 @@ import { Tabs, type BottomTabBarButtonProps } from 'expo-router/tabs';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
 
 // Compact floating pill, centred above the system navigation area.
@@ -18,6 +18,8 @@ const ITEM_INSET = 3;
  * rounded bar. A bounded ripple stays inside the tab, which is itself a clipped pill.
  */
 function TabButton(props: BottomTabBarButtonProps) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <PlatformPressable
       {...props}
@@ -29,6 +31,7 @@ function TabButton(props: BottomTabBarButtonProps) {
 }
 
 export default function TabLayout() {
+  const colors = useLegacyColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const side = Math.max(32, (width - BAR_MAX_WIDTH) / 2);
@@ -105,6 +108,6 @@ export default function TabLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   tabButton: { justifyContent: 'center', paddingVertical: 0 },
 });

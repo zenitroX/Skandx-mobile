@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { DUPLICATE_REQUEST_MESSAGE } from '@/lib/enquiry';
 import { parsePhone } from '@/lib/phone';
 import type { InquiryType } from '@/lib/types';
@@ -43,6 +43,8 @@ const AGREEMENT_TEXT =
   "I agree that if I proceed with purchasing this property with SKANDX's assistance, SKANDX will be entitled to a service fee of 5% of the final hammer price at auction. This agreement is in effect once I submit this request and choose a paid assistance type.";
 
 export default function AdvisorScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   // Keeps the form above the keyboard; the offset accounts for the stack header.
   const headerHeight = useHeaderHeight();
@@ -215,16 +217,17 @@ export default function AdvisorScreen() {
   );
 }
 
-const cardSurface = {
+const cardSurface = (colors: LegacyColors) =>
+  ({
   backgroundColor: colors.surface,
   borderRadius: 16,
-} as const;
+  }) as const;
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   inner: { padding: 16, paddingBottom: 32 },
-  card: { ...cardSurface, padding: 16, marginBottom: 14, gap: 12 },
+  card: { ...cardSurface(colors), padding: 16, marginBottom: 14, gap: 12 },
 
   propTitle: { fontFamily: fonts.serif, fontSize: 19, lineHeight: 25, color: colors.textPrimary },
   propPlace: { flexDirection: 'row', alignItems: 'center', gap: 6 },

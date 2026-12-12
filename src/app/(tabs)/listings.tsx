@@ -12,7 +12,7 @@ import { ListingCard } from '@/components/ListingCard';
 import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
 import { StatusBarScrim } from '@/components/StatusBarScrim';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { useAuctionList, useFacets } from '@/hooks/queries';
 import { fonts } from '@/lib/typography';
 import type { AuctionFilters, SortOption, TypeBucket } from '@/lib/types';
@@ -66,6 +66,8 @@ function filtersFromRoute(district?: string, type?: TypeBucket): Filters {
 const activeCount = (f: Filters) => f.districts.length + f.types.length + f.banks.length + (f.budget > 0 ? 1 : 0);
 
 export default function ListingsScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useRevealScroll();
   const params = useLocalSearchParams<{ district?: string; type?: TypeBucket; open?: string; at?: string }>();
@@ -265,6 +267,8 @@ function FilterBody({ districts, banks, applied, onClose, onApply }: {
   onClose(): void;
   onApply(next: Filters): void;
 }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const [draft, setDraft] = useState<Filters>(applied);
   const [showAllDistricts, setShowAllDistricts] = useState(false);
 
@@ -364,6 +368,8 @@ function Checkbox({ label, checked, onPress, wide = false }: {
   onPress(): void;
   wide?: boolean;
 }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -379,7 +385,7 @@ function Checkbox({ label, checked, onPress, wide = false }: {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   header: { paddingBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },

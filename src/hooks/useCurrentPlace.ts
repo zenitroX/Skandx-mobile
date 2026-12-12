@@ -1,5 +1,6 @@
 // "Use current location" for the profile: asks for foreground permission, gets a
-// city-level fix and turns it into a place name. Coordinates are never stored.
+// city-level fix and turns it into a place name. The coordinates are only kept in memory for
+// the map preview; only the place name is saved.
 import * as Location from 'expo-location';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
@@ -9,7 +10,8 @@ import { type LocationFailure, placeFromAddress } from '@/lib/place';
 /** Reverse geocoding only works on Android and iOS. */
 export const CURRENT_PLACE_SUPPORTED = Platform.OS === 'android' || Platform.OS === 'ios';
 
-type Result = { place: string } | { failure: LocationFailure };
+export type Coords = { latitude: number; longitude: number };
+type Result = { place: string; coords: Coords } | { failure: LocationFailure };
 
 async function findCurrentPlace(): Promise<Result> {
   if (!CURRENT_PLACE_SUPPORTED) return { failure: 'unsupported' };
@@ -23,12 +25,10 @@ async function findCurrentPlace(): Promise<Result> {
     (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })) ??
     (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
 
-  const [address] = await Location.reverseGeocodeAsync({
-    latitude: position.coords.latitude,
-    longitude: position.coords.longitude,
-  });
+  const coords = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+  const [address] = await Location.reverseGeocodeAsync(coords);
   const place = placeFromAddress(address);
-  return place ? { place } : { failure: 'no-place' };
+  return place ? { place, coords } : { failure: 'no-place' };
 }
 
 export function useCurrentPlace() {

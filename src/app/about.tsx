@@ -2,7 +2,7 @@ import { ScrollView, View, Text, StyleSheet, Linking, Pressable, Platform } from
 import { Stack } from 'expo-router';
 import Constants from 'expo-constants';
 import { useStats } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { formatINRCompact, formatIndianNumber } from '@/lib/format';
 import { fonts } from '@/lib/typography';
 
@@ -10,6 +10,7 @@ import { fonts } from '@/lib/typography';
 const APP_VERSION = Constants.expoConfig?.version ?? '—';
 
 function Row({ label, value, url }: { label: string; value: string; url?: string }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -25,6 +26,7 @@ function Row({ label, value, url }: { label: string; value: string; url?: string
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -37,6 +39,7 @@ const count = (n: number | null | undefined) => (n == null ? '—' : formatIndia
 
 /** The platform numbers, one card per row: assets listed, auctions tracked, value, buyers. */
 function StatCards() {
+  const styles = useLegacyStyles(makeStyles);
   const { data } = useStats();
   const s = data?.data;
   const tiles = [
@@ -62,6 +65,7 @@ function StatCards() {
 }
 
 export default function AboutScreen() {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <>
       <Stack.Screen options={{ title: 'About SKANDX' }} />
@@ -113,7 +117,7 @@ export default function AboutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { paddingBottom: 40 },
   hero: {

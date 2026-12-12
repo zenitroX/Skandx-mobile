@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
 
 /**
@@ -9,6 +9,8 @@ import { fonts } from '@/lib/typography';
  * mistake it for an image of the actual property.
  */
 export function PlaceholderImage({ size = 'card', style }: { size?: 'card' | 'full'; style?: StyleProp<ViewStyle> }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={[styles.container, size === 'full' && styles.full, style]}>
       <Ionicons name="business-outline" size={30} color={colors.textDisabled} />
@@ -18,7 +20,7 @@ export function PlaceholderImage({ size = 'card', style }: { size?: 'card' | 'fu
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   container: {
     backgroundColor: colors.surfaceHover,
     alignItems: 'center',

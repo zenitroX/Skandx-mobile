@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import type { TypeBucket } from '@/lib/types';
 import { fonts } from '@/lib/typography';
 
@@ -14,6 +14,7 @@ const TYPE_LABEL: Record<TypeBucket, string> = {
 
 /** Neutral, small-caps asset type tag, as on the website's listing cards. */
 export function TypeBadge({ bucket }: { bucket: TypeBucket }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={[styles.badge, styles.neutral]}>
       <Text style={styles.typeText}>{TYPE_LABEL[bucket].toUpperCase()}</Text>
@@ -23,6 +24,8 @@ export function TypeBadge({ bucket }: { bucket: TypeBucket }) {
 
 /** "Verified" (green, with a tick) once published after review, else "Pending review" (amber). */
 export function VerifiedBadge({ verified }: { verified: boolean }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return verified ? (
     <View style={[styles.badge, styles.verified]}>
       <Ionicons name="checkmark" size={12} color={colors.successText} />
@@ -35,7 +38,7 @@ export function VerifiedBadge({ verified }: { verified: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',

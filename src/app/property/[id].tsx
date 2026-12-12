@@ -17,7 +17,7 @@ import { SamplePhotoTag } from '@/components/SamplePhotoTag';
 import { StaleNotice } from '@/components/StaleNotice';
 import { TypeBadge } from '@/components/TypeBadge';
 import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { config } from '@/lib/config';
 import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
@@ -49,6 +49,8 @@ function goBack() {
 }
 
 export default function PropertyDetailScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, isError, error, refetch, isRefetching } = useAuction(id);
   const { user } = useAuth();
@@ -358,6 +360,8 @@ export default function PropertyDetailScreen() {
 }
 
 function Gallery({ images, sample, badge, ended }: { images: string[]; sample: boolean; badge: string | null; ended: boolean }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { width: windowWidth } = useWindowDimensions();
   const [width, setWidth] = useState(windowWidth - H_PAD * 2);
   const [index, setIndex] = useState(0);
@@ -412,6 +416,7 @@ function Gallery({ images, sample, badge, ended }: { images: string[]; sample: b
 function Card({
   title, icon, tone = 'default', children,
 }: { title?: string; icon?: IconName; tone?: 'default' | 'warning'; children: ReactNode }) {
+  const styles = useLegacyStyles(makeStyles);
   const warning = tone === 'warning';
   return (
     <View style={[styles.card, warning && styles.cardWarning]}>
@@ -427,6 +432,8 @@ function Card({
 }
 
 function IconBadge({ icon, tone = 'default' }: { icon: IconName; tone?: 'default' | 'warning' }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const warning = tone === 'warning';
   return (
     <View style={[styles.iconBadge, warning && styles.iconBadgeWarning]}>
@@ -436,6 +443,7 @@ function IconBadge({ icon, tone = 'default' }: { icon: IconName; tone?: 'default
 }
 
 function StatTile({ label, value }: { label: string; value: string }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.tile}>
       <Text style={styles.label}>{label}</Text>
@@ -445,6 +453,8 @@ function StatTile({ label, value }: { label: string; value: string }) {
 }
 
 function ScheduleRow({ icon, label, value, note }: { icon: IconName; label: string; value: string; note?: string | null }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const past = note === 'Ended' || note === 'Closed';
   return (
     <View style={styles.scheduleRow}>
@@ -461,6 +471,7 @@ function ScheduleRow({ icon, label, value, note }: { icon: IconName; label: stri
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View>
       <Text style={styles.rowLabel}>{label}</Text>
@@ -470,6 +481,8 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 function CheckRow({ check }: { check: VerificationCheck }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.checkRow}>
       <Ionicons
@@ -489,6 +502,7 @@ function CheckRow({ check }: { check: VerificationCheck }) {
 }
 
 function ExpandableText({ text }: { text: string }) {
+  const styles = useLegacyStyles(makeStyles);
   const [open, setOpen] = useState(false);
   const long = text.length > 280;
   return (
@@ -504,6 +518,8 @@ function ExpandableText({ text }: { text: string }) {
 }
 
 function DetailSkeleton() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={styles.screen} accessibilityLabel="Loading property" accessibilityRole="progressbar">
       <View style={[styles.hero, styles.skeletonHero]} />
@@ -520,6 +536,8 @@ function DetailSkeleton() {
 }
 
 function ErrorState({ notFound, retrying, onRetry }: { notFound: boolean; retrying: boolean; onRetry(): void }) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   return (
     <View style={[styles.screen, styles.center]}>
       <View style={styles.errorIcon}>
@@ -547,7 +565,7 @@ function ErrorState({ notFound, retrying, onRetry }: { notFound: boolean; retryi
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingTop: 8 },
   flex: { flex: 1 },

@@ -15,7 +15,7 @@ import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
 import { StatusBarScrim } from '@/components/StatusBarScrim';
 import { useClosingSoon, useSiteSettings } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { missingConfig } from '@/lib/config';
 import { portalList } from '@/lib/siteSettings';
 import { fonts } from '@/lib/typography';
@@ -37,6 +37,8 @@ const openListings = (params?: Record<string, string>) =>
 const openFilters = () => openListings({ open: 'filters', at: String(Date.now()) });
 
 export default function HomeScreen() {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useRevealScroll();
   const closingSoon = useClosingSoon();
@@ -154,14 +156,14 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   configWarn: { backgroundColor: colors.errorSoft, padding: 12, margin: 12, borderRadius: 8 },
   configWarnTitle: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.error },
   configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
 
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE },
-  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.brandDeep, letterSpacing: -0.5 },
+  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.wordmark, letterSpacing: -0.5 },
   logoX: { color: colors.accent },
   tagline: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 1 },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

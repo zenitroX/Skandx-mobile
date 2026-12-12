@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { useToggleSaved, useWatchlistIds } from '@/hooks/queries';
-import { colors } from '@/lib/colors';
+import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { auctionStatus } from '@/lib/display';
 import { formatINRCompact } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
@@ -23,6 +23,8 @@ interface Props {
 }
 
 export function ListingCard({ listing, onPress }: Props) {
+  const colors = useLegacyColors();
+  const styles = useLegacyStyles(makeStyles);
   const { user } = useAuth();
   const { data: savedIds } = useWatchlistIds();
   const toggleSaved = useToggleSaved();
@@ -90,7 +92,7 @@ export function ListingCard({ listing, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   outer: {
     borderRadius: 16,
     backgroundColor: colors.surface,

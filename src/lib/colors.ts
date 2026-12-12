@@ -9,7 +9,8 @@ export const colors = {
   primaryLight: '#EBF4FB',   // navy-soft: selected states, info tint
   accent: '#F0C811',          // brand amber: wordmark accent and attention CTAs
   accentDeep: '#C48A0A',     // gold for small icons on white; the bright amber is too pale there
-  brandDeep: '#104770',      // deep navy: the "skand" wordmark on Home and the bottom nav bar
+  wordmark: '#104770',       // the "skand" of the Home wordmark (light text in dark mode)
+  brandDeep: '#104770',      // deep navy: the bottom nav bar and the advisory card
   navInactive: 'rgba(255,255,255,0.72)', // icons and labels of the tabs that are not open (on brandDeep)
   onAccent: '#1A263B',       // text on solid amber (the gold call / contact CTA)
 
