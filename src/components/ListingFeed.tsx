@@ -1,15 +1,14 @@
 // A scrolling list of ListingCards shared by Home and Search: FlashList, shimmer skeletons while
-// loading (never a spinner), likes wired to the watchlist, and opening the detail screen with the
-// card's photo tag so the photo can grow into the gallery.
+// loading (never a spinner), and opening the detail screen with the card's photo tag so the
+// photo can grow into the gallery.
 import { router } from 'expo-router';
-import { useCallback, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ScrollHandlerProcessed } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Listing } from '@/lib/listing';
 import { fonts } from '@/lib/typography';
-import { useLikes } from '@/services';
 import { ThemedText } from '@/theme';
 import { AnimatedFlashList } from './AnimatedFlashList';
 import { ListingCard } from './ListingCard';
@@ -52,10 +51,7 @@ export function ListingFeed({
   paddingTop = 0,
   emptyText = 'No listings yet. Check back soon.',
 }: ListingFeedProps) {
-  const likes = useLikes();
   const space = useSafeAreaInsets().bottom + 96; // clears the floating tab bar
-  const { setLiked } = likes;
-  const onLike = useCallback((l: Listing, next: boolean) => setLiked(l.id, next), [setLiked]);
 
   const empty = isLoading ? (
     <View>
@@ -88,7 +84,6 @@ export function ListingFeed({
     <AnimatedFlashList
       data={listings}
       keyExtractor={(item) => item.id}
-      extraData={likes.ids}
       renderItem={({ item, index }) => (
         <ListingCard
           listing={item}
