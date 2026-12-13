@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { linkErrorMessage } from '@/lib/authCallback';
 import { exchangeCodeOnce } from '@/lib/supabase';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
@@ -15,11 +16,13 @@ import { useAuth } from '@/providers/AuthProvider';
 export default function AuthCallbackScreen() {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
-  const params = useLocalSearchParams<{ code?: string; error?: string; error_description?: string }>();
+  const params = useLocalSearchParams<{ code?: string; error?: string; error_code?: string; error_description?: string }>();
   const { user } = useAuth();
   const code = params.code;
   const [error, setError] = useState<string | null>(
-    params.error_description ?? params.error ?? (code ? null : 'Google sign-in did not complete.'),
+    params.error || params.error_code || params.error_description || !code
+      ? linkErrorMessage(params.error_code ?? params.error, 'Google sign-in did not complete.')
+      : null,
   );
 
   useEffect(() => {

@@ -168,3 +168,32 @@ describe('mapListing links', () => {
     },
   );
 });
+
+describe('mapListing map pin', () => {
+  it('keeps a pin the API sends', () => {
+    expect(mapListing({ ...base, latitude: 8.7139, longitude: 77.7567 } as ApiListing).coords)
+      .toEqual({ latitude: 8.7139, longitude: 77.7567 });
+  });
+  it('has none without both numbers', () => {
+    expect(mapListing(base).coords).toBeNull();
+    expect(mapListing({ ...base, latitude: 8.7, longitude: null } as ApiListing).coords).toBeNull();
+    expect(mapListing({ ...base, latitude: '8.7', longitude: '77.7' } as unknown as ApiListing).coords).toBeNull();
+  });
+});
+
+describe('mapListing link checks', () => {
+  it('drops a bid or notice link with a hidden user part', () => {
+    const l = mapListing({
+      ...base,
+      bidding_portal_url: 'https://baanknet.com:x@evil.example/',
+      source_pdf_url: 'https://bank.example@evil.example/notice.pdf',
+    } as ApiListing);
+    expect(l.biddingPortalUrl).toBeNull();
+    expect(l.noticePdfUrl).toBeNull();
+  });
+
+  it('keeps an ordinary bid link, port included', () => {
+    const l = mapListing({ ...base, bidding_portal_url: 'https://www.baanknet.com:443/eauction/1?a=b@c' } as ApiListing);
+    expect(l.biddingPortalUrl).toBe('https://www.baanknet.com:443/eauction/1?a=b@c');
+  });
+});

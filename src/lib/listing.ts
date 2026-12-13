@@ -32,6 +32,8 @@ export interface Listing {
   state: string | null;
   pincode: string | null;
   locationLine: string;
+  /** Exact map pin, when staff have set one. */
+  coords: { latitude: number; longitude: number } | null;
   reservePrice: number | null;
   previousReservePrice: number | null;
   priceDropPercentage: number | null;
@@ -115,10 +117,15 @@ function str(value: unknown): string | null {
   return null;
 }
 
-/** Links from scraped data are opened on tap, so keep web links only (drops intent:, javascript:, file:). */
+/**
+ * Links from scraped data are opened on tap, so keep web links only (drops intent:, javascript:, file:).
+ * A user part ("https://bank.com:x@evil.example") is dropped too: the label would name one host and the
+ * tap would open another.
+ */
 function httpUrl(value: unknown): string | null {
   const s = str(value);
-  return s && /^https?:\/\/[^\s/]/i.test(s) ? s : null;
+  const authority = s ? /^https?:\/\/([^/?#]*)/i.exec(s)?.[1] : undefined;
+  return s && authority && !/[\s@\\]/.test(authority) ? s : null;
 }
 
 function parseJson(value: unknown): unknown {
@@ -205,6 +212,9 @@ export function mapListing(raw: ApiListing): Listing {
     state,
     pincode: str(raw.pincode),
     locationLine,
+    coords: Number.isFinite(raw.latitude) && Number.isFinite(raw.longitude)
+      ? { latitude: raw.latitude as number, longitude: raw.longitude as number }
+      : null,
     reservePrice: toNumber(raw.reserve_price_inr),
     previousReservePrice: toNumber(raw.previous_reserve_price_inr),
     priceDropPercentage: toNumber(raw.price_drop_percentage),

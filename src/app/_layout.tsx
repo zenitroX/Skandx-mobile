@@ -122,7 +122,8 @@ function RootStack() {
             contentStyle: { backgroundColor: 'transparent' },
           }}
         />
-        <Stack.Screen name="property/[id]" options={{ title: '', headerBackTitle: 'Back' }} />
+        {/* Fade, so the tab bar and the property page's action bar (same pill, same spot) blend into each other. */}
+        <Stack.Screen name="property/[id]" options={{ title: '', headerBackTitle: 'Back', animation: 'fade' }} />
         <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="compare" options={{ title: 'Compare Properties', presentation: 'modal' }} />
         <Stack.Screen name="auth/sign-in" options={{ title: 'Sign In', headerShown: false }} />

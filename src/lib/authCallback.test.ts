@@ -1,4 +1,4 @@
-import { parseAuthCallback } from './authCallback';
+import { linkErrorMessage, parseAuthCallback } from './authCallback';
 
 describe('parseAuthCallback', () => {
   it('reads the PKCE code from a custom-scheme link', () => {
@@ -28,5 +28,16 @@ describe('parseAuthCallback', () => {
 
   it('keeps malformed escapes as they are', () => {
     expect(parseAuthCallback('skandx://auth/callback?code=%E0%A4%A').code).toBe('%E0%A4%A');
+  });
+});
+
+describe('linkErrorMessage', () => {
+  it('shows a fixed message for a known code', () => {
+    expect(linkErrorMessage('otp_expired', 'fallback')).toBe('This link has expired. Ask for a new one.');
+  });
+
+  it('never shows text from the link', () => {
+    expect(linkErrorMessage('Your account is locked, call +91 99999', 'fallback')).toBe('fallback');
+    expect(linkErrorMessage(undefined, 'fallback')).toBe('fallback');
   });
 });

@@ -28,6 +28,7 @@ import {
   keyFacts, NOT_STATED, pageIndex, possessionLabel, repeatsText, statedText,
   verificationChecks, type KeyFactKind, type VerificationCheck,
 } from '@/lib/propertyDetail';
+import { FLOATING_BAR_HEIGHT, FLOATING_BAR_INSET, FLOATING_BAR_RADIUS, floatingBarFrame } from '@/lib/floatingBar';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -64,7 +65,8 @@ export default function PropertyDetailScreen() {
   const { data: watchlistIds } = useWatchlistIds();
   const toggleSaved = useToggleSaved();
   const insets = useSafeAreaInsets();
-  const [barHeight, setBarHeight] = useState(96);
+  const { width: windowWidth } = useWindowDimensions();
+  const barFrame = floatingBarFrame(windowWidth, insets.bottom);
 
   const listing = data?.listing;
   const isSaved = !!listing && (watchlistIds ?? []).includes(listing.id);
@@ -108,9 +110,11 @@ export default function PropertyDetailScreen() {
     router.push({ pathname: '/advisor/[id]', params: { id: l.id } });
   }
 
-  const openPdf = () => { if (l.noticePdfUrl) void Linking.openURL(l.noticePdfUrl); };
+  const openPdf = () => {
+    if (l.noticePdfUrl) router.push({ pathname: '/pdf', params: { id: l.routeKey } });
+  };
   const openMap = () => {
-    if (l.locationLine) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.locationLine)}`);
+    if (mapQuery) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`);
   };
 
   const countdown = countdownLabel(l.auctionDate);
@@ -129,11 +133,17 @@ export default function PropertyDetailScreen() {
   const pincode = statedText(l.pincode);
   const locationText = statedText(l.locationLine);
   const districtName = statedText(l.district);
-  // The same Google Maps embed the website shows: no API key, the address (and pincode) as the query.
-  const mapQuery = [locationText, pincode && !locationText?.includes(pincode) ? pincode : null].filter(Boolean).join(', ');
+  // The same Google Maps embed the website shows, with no API key. Staff's map pin wins; otherwise the
+  // address (and pincode), which Google can only place roughly.
+  const mapQuery = l.coords
+    ? `${l.coords.latitude},${l.coords.longitude}`
+    : [locationText, pincode && !locationText?.includes(pincode) ? pincode : null].filter(Boolean).join(', ');
   const stateName = statedText(l.state);
+  // District, state and pincode get their own rows only when the address line does not already say them.
+  const inAddress = (s: string | null) => !!s && !!locationText?.toLowerCase().includes(s.toLowerCase());
   const inspection = statedText(l.inspectionInfo);
   const description = statedText(l.description);
+  const bank = statedText(l.bankName);
   const source = statedText(l.sourcePortal);
   const showDescription = !!description && !repeatsText(description, areaDescription);
   const boundaries = (['north', 'east', 'south', 'west'] as const).map((dir) => ({
@@ -177,7 +187,7 @@ export default function PropertyDetailScreen() {
         }}
       />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: barHeight + 24 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: barFrame.bottom + FLOATING_BAR_HEIGHT + 24 }]}
         showsVerticalScrollIndicator={false}
       >
         <StaleNotice source={data?.source} />
@@ -249,9 +259,9 @@ export default function PropertyDetailScreen() {
           )}
         </Card>
 
-        {/* Location: the place, its district and state, the pincode, and a map link */}
+        {/* Location: the map, plus any district, state or pincode the address under the title leaves out */}
         <Card title="Location" icon="location-outline">
-          <Text style={styles.locationText}>{locationText ?? NOT_STATED}</Text>
+          {!mapQuery && <Text style={styles.locationText}>{NOT_STATED}</Text>}
           {!!mapQuery && (
             // A live preview only: tapping opens Google Maps, so the map never takes over the page scroll.
             <Pressable style={styles.mapPreview} onPress={openMap} accessibilityRole="link" accessibilityLabel="Open location in Maps">
@@ -260,16 +270,9 @@ export default function PropertyDetailScreen() {
               </View>
             </Pressable>
           )}
-          {districtName && <DetailRow label="District" value={districtName} />}
-          {stateName && <DetailRow label="State" value={stateName} />}
-          {pincode && <DetailRow label="Pincode" value={pincode} />}
-          {!!l.locationLine && (
-            <TouchableOpacity style={styles.mapRow} onPress={openMap} activeOpacity={0.7} accessibilityRole="link">
-              <Ionicons name="navigate-outline" size={18} color={colors.primary} />
-              <Text style={styles.mapText}>Open in Maps</Text>
-              <Ionicons name="open-outline" size={16} color={colors.primary} />
-            </TouchableOpacity>
-          )}
+          {districtName && !inAddress(districtName) && <DetailRow label="District" value={districtName} />}
+          {stateName && !inAddress(stateName) && <DetailRow label="State" value={stateName} />}
+          {pincode && !inAddress(pincode) && <DetailRow label="Pincode" value={pincode} />}
         </Card>
 
         {/* Property */}
@@ -302,9 +305,9 @@ export default function PropertyDetailScreen() {
 
         {/* Bank and documents */}
         <Card title="Bank and documents" icon="business-outline">
-          <DetailRow label="Bank" value={statedText(l.bankName) ?? NOT_STATED} />
+          <DetailRow label="Bank" value={bank ?? NOT_STATED} />
           <DetailRow label="Branch" value={statedText(l.branchName) ?? NOT_STATED} />
-          {source && <DetailRow label="Source" value={source} />}
+          {source && !repeatsText(source, bank) && <DetailRow label="Source" value={source} />}
           {l.noticePdfUrl && (
             <Pressable
               style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
@@ -350,28 +353,18 @@ export default function PropertyDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Action bar */}
-      <View
-        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}
-        onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
-      >
-        <View style={styles.barButtons}>
-          <View style={styles.barPrice}>
-            <Text style={styles.barLabel}>Reserve price</Text>
-            <Text style={styles.barPriceText} numberOfLines={1}>
-              {l.reservePrice != null ? formatINRCompact(l.reservePrice) : NOT_STATED}
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.btn, styles.btnGold]}
-            onPress={openAdvisor}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            <Ionicons name="chatbubbles-outline" size={17} color={colors.onAccent} />
-            <Text style={styles.btnGoldText}>Talk to an advisor</Text>
-          </TouchableOpacity>
+      {/* Action bar: the same floating pill as the tab bar, in the same spot */}
+      <View style={[styles.bar, barFrame]}>
+        <View style={styles.barPrice}>
+          <Text style={styles.barLabel}>Reserve price</Text>
+          <Text style={styles.barPriceText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {l.reservePrice != null ? formatINRCompact(l.reservePrice) : NOT_STATED}
+          </Text>
         </View>
+        <TouchableOpacity style={styles.barBtn} onPress={openAdvisor} activeOpacity={0.85} accessibilityRole="button">
+          <Ionicons name="chatbubbles-outline" size={16} color={colors.onAccent} />
+          <Text style={styles.barBtnText}>Talk to an advisor</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -500,15 +493,10 @@ function Card({
   );
 }
 
+// A plain icon, no tile behind it.
 function IconBadge({ icon, tone = 'default' }: { icon: IconName; tone?: 'default' | 'warning' }) {
   const colors = useLegacyColors();
-  const styles = useLegacyStyles(makeStyles);
-  const warning = tone === 'warning';
-  return (
-    <View style={[styles.iconBadge, warning && styles.iconBadgeWarning]}>
-      <Ionicons name={icon} size={16} color={warning ? colors.warningText : colors.primary} />
-    </View>
-  );
+  return <Ionicons name={icon} size={20} color={tone === 'warning' ? colors.warningText : colors.primary} />;
 }
 
 function StatTile({ label, value }: { label: string; value: string }) {
@@ -529,9 +517,7 @@ function ScheduleRow({ icon, label, value, note, large }: {
   const past = note === 'Ended' || note === 'Closed';
   return (
     <View style={styles.scheduleRow}>
-      <View style={styles.scheduleIcon}>
-        <Ionicons name={icon} size={16} color={colors.textSecondary} />
-      </View>
+      <Ionicons name={icon} size={20} color={colors.textSecondary} />
       <View style={styles.flex}>
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={[styles.scheduleValue, large && styles.scheduleValueLarge, value === NOT_STATED && styles.muted]}>{value}</Text>
@@ -707,15 +693,6 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   cardTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary },
   cardTitleWarning: { color: colors.warningText },
   cardBody: { gap: 14 },
-  iconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  iconBadgeWarning: { backgroundColor: colors.surface },
 
   // Price
   label: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary },
@@ -746,14 +723,6 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   rowLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary, marginBottom: 3 },
   rowValue: { fontSize: 15, lineHeight: 21, color: colors.textPrimary, fontFamily: fonts.sans },
   scheduleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  scheduleIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceSubtle,
-  },
   scheduleValue: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   // The auction date is the one date buyers plan around, so it stands out from the others.
   scheduleValueLarge: { fontSize: 19, fontFamily: fonts.sansBold },
@@ -796,24 +765,29 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   // Action bar
   bar: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 12,
-    paddingHorizontal: H_PAD,
-    backgroundColor: colors.primary,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    height: FLOATING_BAR_HEIGHT,
+    borderRadius: FLOATING_BAR_RADIUS,
+    padding: FLOATING_BAR_INSET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.brandDeep,
   },
-  barButtons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  barPrice: { flex: 1, minWidth: 0 },
-  barLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onPrimary },
-  barPriceText: { fontSize: 18, fontFamily: fonts.sansBold, color: colors.onPrimary, fontVariant: ['tabular-nums'] },
+  barPrice: { flex: 1, minWidth: 0, paddingLeft: 15, paddingRight: 8 },
+  barLabel: { fontSize: 11, fontFamily: fonts.sansMedium, color: colors.navInactive },
+  barPriceText: { fontSize: 16, fontFamily: fonts.sansBold, color: colors.onBrandDeep, fontVariant: ['tabular-nums'] },
+  barBtn: {
+    height: '100%',
+    borderRadius: FLOATING_BAR_RADIUS - FLOATING_BAR_INSET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    backgroundColor: colors.accent,
+  },
+  barBtnText: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.onAccent },
   locationText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.sans, color: colors.textPrimary },
-  mapPreview: { height: 200, marginTop: 12, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceHover },
+  mapPreview: { height: 200, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceHover },
   mapWeb: { flex: 1, backgroundColor: 'transparent' },
-  mapRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 4 },
-  mapText: { flex: 1, fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary },
   btn: {
     flex: 1,
     height: 52,
@@ -824,8 +798,6 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
   },
-  btnGold: { flex: 1.35, backgroundColor: colors.accent },
-  btnGoldText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onAccent },
   btnPrimary: { backgroundColor: colors.primary },
   btnPrimaryText: { fontSize: 16, fontFamily: fonts.sansSemi, color: colors.onPrimary },
 

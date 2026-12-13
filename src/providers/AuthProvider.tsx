@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { parseAuthCallback } from '@/lib/authCallback';
+import { signOutEverywhere } from '@/lib/signOut';
 import { exchangeCodeOnce, supabase } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -112,8 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
 
       async signOut() {
-        const { error } = await supabase.auth.signOut();
-        if (error) throw error;
+        await signOutEverywhere(supabase.auth);
       },
     }),
     [session, initializing],

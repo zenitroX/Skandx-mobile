@@ -4,14 +4,10 @@ import { StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@/components/Ionicons';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { FLOATING_BAR_HEIGHT, FLOATING_BAR_INSET, FLOATING_BAR_RADIUS, floatingBarFrame } from '@/lib/floatingBar';
 import { fonts } from '@/lib/typography';
 
-// Compact floating pill, centred above the system navigation area.
-const BAR_HEIGHT = 56;
-const BAR_RADIUS = BAR_HEIGHT / 2;
-const BAR_MAX_WIDTH = 280;
 const ICON_SIZE = 22;
-const ITEM_INSET = 3;
 
 /**
  * The default tab button uses a borderless ripple on Android, which spreads past the
@@ -34,7 +30,7 @@ export default function TabLayout() {
   const colors = useLegacyColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const side = Math.max(32, (width - BAR_MAX_WIDTH) / 2);
+  const frame = floatingBarFrame(width, insets.bottom);
 
   return (
     <Tabs
@@ -52,24 +48,21 @@ export default function TabLayout() {
           position: 'absolute',
           // The navigator's base style sets start/end: 0, and on iOS and Android start/end
           // win over left/right, so set both or the bar stretches edge to edge.
-          start: side,
-          end: side,
-          left: side,
-          right: side,
-          // Sit above the home indicator / Android navigation buttons, not under them.
-          bottom: Math.max(insets.bottom, 12) + 4,
-          height: BAR_HEIGHT,
+          start: frame.left,
+          end: frame.right,
+          ...frame,
+          height: FLOATING_BAR_HEIGHT,
           paddingTop: 0,
           paddingBottom: 0,
-          borderRadius: BAR_RADIUS,
+          borderRadius: FLOATING_BAR_RADIUS,
           borderTopWidth: 0,
           backgroundColor: colors.brandDeep,
           // No shadow: the navigator adds elevation 8 by default.
           elevation: 0,
         },
         tabBarItemStyle: {
-          margin: ITEM_INSET,
-          borderRadius: BAR_RADIUS - ITEM_INSET,
+          margin: FLOATING_BAR_INSET,
+          borderRadius: FLOATING_BAR_RADIUS - FLOATING_BAR_INSET,
           overflow: 'hidden',
         },
         tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.sansMedium, marginTop: 1 },

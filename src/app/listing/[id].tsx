@@ -47,10 +47,13 @@ function ListingDetailScreen() {
 
   const listing = data?.listing;
   // The photo from the card renders on the first frame (the shared transition needs it mounted
-  // immediately); the rest arrive with the listing.
+  // immediately); the rest arrive with the listing. The photo comes from the link, so once the listing
+  // is loaded it stays first only if it is one of the listing's own photos.
   const images = useMemo(() => {
-    const loaded = listing?.images ?? [];
-    const first = params.photo || loaded[0];
+    const photo = params.photo && /^https?:\/\//i.test(params.photo) ? params.photo : undefined;
+    const loaded = listing?.images;
+    if (!loaded) return photo ? [photo] : [];
+    const first = photo && loaded.includes(photo) ? photo : loaded[0];
     return first ? [first, ...loaded.filter((u) => u !== first)] : [];
   }, [listing?.images, params.photo]);
   // Without photos the gallery is only a short category placeholder under the header.
@@ -254,7 +257,7 @@ function ListingDetailScreen() {
                           <IconAction
                             icon="document-text-outline"
                             label="Bank notice PDF"
-                            onPress={() => void Linking.openURL(listing.noticePdfUrl!)}
+                            onPress={() => router.push({ pathname: '/pdf', params: { id: listing.routeKey } })}
                           />
                         ) : null}
                         <IconAction

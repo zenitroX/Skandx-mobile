@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -345,7 +345,16 @@ export default function ProfileScreen() {
         {/* Settings-style rows */}
         <View style={[styles.card, styles.menu, { marginTop: 24 }]}>
           <MenuRow icon="information-circle-outline" label="About SKANDX" onPress={() => router.push('/about')} />
-          <MenuRow icon="log-out-outline" label="Log out" onPress={() => signOut()} danger />
+          <MenuRow
+            icon="log-out-outline"
+            label="Log out"
+            onPress={() =>
+              signOut().catch(() =>
+                Alert.alert('Signed out on this phone', "We couldn't reach the server, so your other devices may still be signed in."),
+              )
+            }
+            danger
+          />
         </View>
       </ScrollView>
       <StatusBarScrim />
