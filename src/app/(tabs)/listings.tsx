@@ -1,10 +1,11 @@
-// Listings screen: search, a filter sheet, and infinite scroll.
+// Listings screen: search, a filter sheet, and infinite scroll. The header is pinned and folds
+// on scroll like Home's.
 import { Ionicons } from '@/components/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
-  useWindowDimensions,
+  ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
+  TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -14,7 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ListingCard } from '@/components/ListingCard';
 import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
-import { StatusBarScrim } from '@/components/StatusBarScrim';
+import { FoldingHeader, HEADER, useFoldingHeader } from '@/components/TabHeader';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { useAuctionList, useFacets } from '@/hooks/queries';
 import { fonts } from '@/lib/typography';
@@ -123,58 +124,38 @@ export default function ListingsScreen() {
     setRefreshing(false);
   }
 
+  const header = useFoldingHeader();
+  const listRef = useRef<FlatList>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Also what a tap on the folded search icon does: back to the top, ready to type.
+  function openSearch() {
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    inputRef.current?.focus();
+  }
+
   return (
     <View style={styles.safe}>
       <Animated.FlatList
+        ref={listRef}
         data={listings}
         onScroll={onScroll}
         scrollEventThrottle={16}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}
+        contentContainerStyle={{ paddingTop: header.expanded, paddingHorizontal: HEADER.side }}
         keyboardShouldPersistTaps="handled"
+        // Scrolling folds the search bar away, so close the keyboard with it.
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
-            progressViewOffset={insets.top}
+            progressViewOffset={header.expanded}
           />
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <Text style={styles.pageTitle} accessibilityRole="header">Listings</Text>
-              {data?.total != null && (
-                <Text style={styles.count}>
-                  <Text style={styles.countStrong}>{data.total}</Text> {data.total === 1 ? 'property' : 'properties'}
-                </Text>
-              )}
-            </View>
-
-            <View style={styles.searchRow}>
-              <View style={styles.searchBox}>
-                <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Search by city, locality, or bank…"
-                  placeholderTextColor={colors.textTertiary}
-                  value={q}
-                  onChangeText={setQ}
-                  returnKeyType="search"
-                  clearButtonMode="while-editing"
-                />
-              </View>
-              <TouchableOpacity style={styles.filterBtn} onPress={() => setFilterVisible(true)} accessibilityLabel="Filters">
-                <Ionicons name="options-outline" size={20} color={colors.primary} />
-                {count > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{count}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            </View>
-
             {/* Sort: swipeable chips, edge to edge */}
             <ScrollView
               horizontal
@@ -218,7 +199,8 @@ export default function ListingsScreen() {
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
-          isLoading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} /> : (
+          // A failed load already shows its message above; it must not also claim there are no matches.
+          isLoading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} /> : isError ? undefined : (
             <Text style={styles.empty}>No listings match your search.</Text>
           )
         }
@@ -230,7 +212,35 @@ export default function ListingsScreen() {
           </>
         }
       />
-      <StatusBarScrim />
+
+      <FoldingHeader
+        layout={header}
+        scrollY={scrollY}
+        title="Listings"
+        aside={data?.total != null && (
+          <Text style={styles.count}>
+            <Text style={styles.countStrong}>{data.total}</Text> {data.total === 1 ? 'property' : 'properties'}
+          </Text>
+        )}
+        onSearchPress={openSearch}
+        onFilterPress={() => setFilterVisible(true)}
+        badge={count > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{count}</Text>
+          </View>
+        )}
+      >
+        <TextInput
+          ref={inputRef}
+          style={styles.searchInput}
+          placeholder="Search by city, locality, or bank…"
+          placeholderTextColor={colors.textTertiary}
+          value={q}
+          onChangeText={setQ}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+        />
+      </FoldingHeader>
 
       <FilterSheet
         visible={filterVisible}
@@ -439,7 +449,7 @@ function Checkbox({ label, checked, onPress, wide = false }: {
       accessibilityState={{ checked }}
     >
       <View style={[styles.box, checked && styles.boxOn]}>
-        {checked && <Ionicons name="checkmark" size={13} color={colors.onPrimary} />}
+        {checked && <Ionicons name="checkmark" size={13} color={colors.onPrimary} keepColor />}
       </View>
       <Text style={styles.checkLabel}>{label}</Text>
     </Pressable>
@@ -448,37 +458,16 @@ function Checkbox({ label, checked, onPress, wide = false }: {
 
 const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  header: { paddingBottom: 14 },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  pageTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 33, letterSpacing: -0.4, color: colors.textPrimary },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
+  header: { paddingBottom: 20 },
   countStrong: { fontFamily: fonts.sansBold, color: colors.textPrimary },
   // Edge to edge: the scroll view cancels the list's 16px side padding.
   sortScroll: { marginHorizontal: -16, flexGrow: 0 },
-  sortRow: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
-  sortChip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.surface },
+  sortRow: { paddingHorizontal: 16, paddingTop: HEADER.chipsTop, paddingBottom: 2, gap: 8 },
+  sortChip: { height: HEADER.chip, paddingHorizontal: 14, borderRadius: HEADER.chip / 2, justifyContent: 'center', backgroundColor: colors.surface },
   sortChipOn: { backgroundColor: colors.primary },
   sortChipText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary },
   sortChipTextOn: { fontFamily: fonts.sansSemi, color: colors.onPrimary },
-  searchInput: { flex: 1, fontSize: 14, color: colors.textPrimary, paddingVertical: 0 },
-  filterBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  searchInput: { flex: 1, fontSize: 14, fontFamily: fonts.sans, color: colors.textPrimary, paddingVertical: 0 },
   badge: {
     position: 'absolute',
     top: -4,

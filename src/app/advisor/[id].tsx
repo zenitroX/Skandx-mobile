@@ -12,21 +12,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { buyerProfile } from '@/lib/display';
 import { DUPLICATE_REQUEST_MESSAGE } from '@/lib/enquiry';
 import { parsePhone } from '@/lib/phone';
 import type { InquiryType } from '@/lib/types';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAuction, useCreateLead } from '@/hooks/queries';
-
-/** Inquiry types that require the 5% service agreement (every type except GENERAL_GUIDANCE). */
-const PAID_TYPES: InquiryType[] = [
-  'PHYSICAL_INSPECTION',
-  'DOCUMENT_REVIEW',
-  'LEGAL_COORDINATION',
-  'AUCTION_GUIDANCE',
-  'COMPLETE_ASSISTANCE',
-];
+import { AGREEMENT_TEXT, AGREEMENT_VERSION, PAID_TYPES } from '@/lib/agreement';
 
 const INQUIRY_LABELS: Record<InquiryType, string> = {
   GENERAL_GUIDANCE: 'General guidance (free)',
@@ -36,11 +29,6 @@ const INQUIRY_LABELS: Record<InquiryType, string> = {
   AUCTION_GUIDANCE: 'Auction guidance',
   COMPLETE_ASSISTANCE: 'Complete assistance',
 };
-
-/** Agreement text version v1.0-proposed. Subject to legal sign-off before launch. */
-const AGREEMENT_VERSION = 'v1.0-proposed';
-const AGREEMENT_TEXT =
-  "I agree that if I proceed with purchasing this property with SKANDX's assistance, SKANDX will be entitled to a service fee of 5% of the final hammer price at auction. This agreement is in effect once I submit this request and choose a paid assistance type.";
 
 export default function AdvisorScreen() {
   const colors = useLegacyColors();
@@ -56,7 +44,8 @@ export default function AdvisorScreen() {
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [message, setMessage] = useState('');
   const [agreed, setAgreed] = useState(false);
-  const [legalName, setLegalName] = useState(profile.full_name ?? '');
+  const fullName = buyerProfile(profile).name;
+  const [legalName, setLegalName] = useState(fullName ?? '');
   const [submitted, setSubmitted] = useState(false);
   const [leadCode, setLeadCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +62,10 @@ export default function AdvisorScreen() {
 
     try {
       const res = await createLead.mutateAsync({
-        propertyId: id!,
+        // A shared link can carry the slug; the lead needs the listing's id.
+        propertyId: listing?.id ?? id!,
         propertyTitle: listing?.title,
-        customerName: profile.full_name ?? undefined,
+        customerName: fullName ?? undefined,
         phone: phoneRes.e164,
         preferredContact: 'PHONE',
         inquiryType,

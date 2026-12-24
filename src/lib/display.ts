@@ -11,7 +11,7 @@ const DAY_MS = 86_400_000;
 const IST_OFFSET_MS = 5.5 * 3_600_000;
 
 /** Whole days since the epoch for the calendar date in India. */
-function istDay(d: Date): number {
+export function istDay(d: Date): number {
   return Math.floor((d.getTime() + IST_OFFSET_MS) / DAY_MS);
 }
 

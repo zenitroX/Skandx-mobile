@@ -164,4 +164,9 @@ export const api = {
     const res = await request<{ status: string; leads: MyLead[] }>('/api/v1/me/leads', { token, signal });
     return res?.leads ?? [];
   },
+
+  /** Deletes the signed-in customer's account and personal data. It cannot be undone. */
+  deleteAccount(token: string) {
+    return request<{ status: string }>('/api/v1/me', { method: 'DELETE', token });
+  },
 };

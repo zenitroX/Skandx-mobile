@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { api } from '@/lib/api';
 import { parseAuthCallback } from '@/lib/authCallback';
 import { signOutEverywhere } from '@/lib/signOut';
 import { exchangeCodeOnce, supabase } from '@/lib/supabase';
@@ -34,6 +35,8 @@ interface AuthContextValue {
   resetPassword(email: string): Promise<void>;
   updateProfile(data: ProfileMetadata): Promise<void>;
   signOut(): Promise<void>;
+  /** Permanently deletes the account on the server, then signs this phone out. */
+  deleteAccount(): Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -72,7 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim(), phone: phone?.trim() || undefined } },
+          // The website reads `name`, older app builds `full_name`: write both.
+          options: { data: { name: fullName.trim(), full_name: fullName.trim(), phone: phone?.trim() || undefined } },
         });
         if (error) throw error;
         return !!data.session;
@@ -114,6 +118,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       async signOut() {
         await signOutEverywhere(supabase.auth);
+      },
+
+      async deleteAccount() {
+        // getSession refreshes an expired token first.
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) throw new Error('Please sign in again.');
+        await api.deleteAccount(data.session.access_token);
+        // The server has ended every session; clear the one saved on this phone.
+        await supabase.auth.signOut({ scope: 'local' });
       },
     }),
     [session, initializing],

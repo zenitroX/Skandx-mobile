@@ -91,6 +91,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/** Theme colours for icons. The light ones when there is no provider. */
+export function useIconColors(): ThemeColors {
+  return useContext(ThemeContext)?.colors ?? palettes.light;
+}
+
 /** Current theme colours, name and controls. */
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);

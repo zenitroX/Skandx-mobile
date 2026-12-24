@@ -39,7 +39,7 @@ export function ShareButton({ listing, color = '#FFFFFF' }: ShareButtonProps) {
       <GestureDetector gesture={tap}>
         <View style={styles.btn} accessibilityRole="button" accessibilityLabel="Share">
           <Animated.View style={iconStyle}>
-            <Ionicons name="share-outline" size={21} color={color} />
+            <Ionicons name="share-outline" size={21} color={color} keepColor />
           </Animated.View>
         </View>
       </GestureDetector>

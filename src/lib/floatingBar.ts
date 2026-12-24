@@ -6,7 +6,7 @@ export const FLOATING_BAR_HEIGHT = 56;
 export const FLOATING_BAR_RADIUS = FLOATING_BAR_HEIGHT / 2;
 /** Gap between the pill's edge and the button or tab inside it. */
 export const FLOATING_BAR_INSET = 3;
-const MAX_WIDTH = 280;
+const MAX_WIDTH = 320;
 
 /** Where the pill sits: centred, at most MAX_WIDTH wide, just above the system navigation area. */
 export function floatingBarFrame(windowWidth: number, bottomInset: number) {

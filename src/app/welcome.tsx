@@ -105,7 +105,7 @@ export default function WelcomeScreen() {
           accessibilityLabel={isLast ? 'Get started' : 'Next'}
           activeOpacity={0.85}
         >
-          <Ionicons name={isLast ? 'checkmark' : 'arrow-forward'} size={24} color={colors.onPrimary} />
+          <Ionicons name={isLast ? 'checkmark' : 'arrow-forward'} size={24} color={colors.onPrimary} keepColor />
         </TouchableOpacity>
       </View>
     </SafeAreaView>

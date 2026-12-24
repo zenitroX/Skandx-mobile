@@ -23,6 +23,7 @@ import { StaleNotice } from '@/components/StaleNotice';
 import { flags } from '@/lib/flags';
 import { countdownLabel, formatDate, formatINR, titleCase } from '@/lib/format';
 import { portalHost } from '@/lib/listing';
+import { possessionLabel } from '@/lib/propertyDetail';
 import { withSharedBoundary } from '@/lib/sharedTransition';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
@@ -162,9 +163,9 @@ function ListingDetailScreen() {
                       <View style={[styles.typeBadge, { backgroundColor: colors.accentSoft }]}>
                         <Text style={[styles.typeBadgeText, { color: colors.accent }]}>{titleCase(listing.typeBucket)}</Text>
                       </View>
-                      {listing.possessionType && listing.possessionType !== 'UNKNOWN' ? (
+                      {possessionLabel(listing.possessionType) ? (
                         <ThemedText tone="textMuted" style={styles.small}>
-                          {listing.possessionType === 'PHYSICAL' ? 'Physical possession' : 'Symbolic possession'}
+                          {possessionLabel(listing.possessionType)}
                         </ThemedText>
                       ) : null}
                     </View>

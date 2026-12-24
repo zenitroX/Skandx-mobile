@@ -48,3 +48,8 @@ yarn-error.*
 # Local release builds
 *.apk
 *.aab
+
+# Local tools and device reports. EAS Build uploads everything that is not ignored.
+/.claude/
+/.idea/
+bugreport-*.zip

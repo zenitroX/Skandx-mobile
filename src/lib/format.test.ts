@@ -43,6 +43,13 @@ describe('countdownLabel', () => {
   it('returns "Tomorrow" for next day', () => { expect(countdownLabel('2026-12-11T00:00:00Z', now)).toBe('Tomorrow'); });
   it('returns "In N days" for future', () => { expect(countdownLabel('2026-12-20T00:00:00Z', now)).toBe('In 10 days'); });
   it('returns null for null', () => { expect(countdownLabel(null, now)).toBeNull(); });
+  // The listing card counts calendar days in India; the property page must say the same.
+  it('counts Indian calendar days, not 24-hour blocks', () => {
+    const night = new Date('2026-12-22T22:00:00+05:30');
+    expect(countdownLabel('2026-12-31T16:30:00+05:30', night)).toBe('In 9 days');
+    expect(countdownLabel('2026-12-23T09:00:00+05:30', night)).toBe('Tomorrow');
+    expect(countdownLabel('2026-12-22T23:30:00+05:30', night)).toBe('In 1 h');
+  });
 });
 
 describe('countdownTone', () => {

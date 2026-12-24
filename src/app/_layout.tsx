@@ -106,7 +106,9 @@ function RootStack() {
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.text,
+          // The back arrow is drawn in icon ink, like every icon; titles keep the text colour.
+          headerTintColor: colors.icon,
+          headerTitleStyle: { color: colors.text },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.background },
         }}
@@ -133,6 +135,9 @@ function RootStack() {
         <Stack.Screen name="auth/reset-password" options={{ title: 'New Password', headerShown: false }} />
         <Stack.Screen name="advisor/[id]" options={{ title: 'Talk to an Advisor' }} />
         <Stack.Screen name="about" options={{ title: 'About SKANDX' }} />
+        <Stack.Screen name="requests" options={{ title: 'Advisor requests' }} />
+        <Stack.Screen name="request/[id]" options={{ title: 'Request details' }} />
+        <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
       </Stack>
     </>
   );

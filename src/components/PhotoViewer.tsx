@@ -43,7 +43,7 @@ export function PhotoViewer({ images, index, onClose }: PhotoViewerProps) {
         />
         <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
           <Pressable onPress={close} style={styles.btn} accessibilityRole="button" accessibilityLabel="Close photos">
-            <Ionicons name="close" size={22} color="#FFFFFF" />
+            <Ionicons name="close" size={22} color="#FFFFFF" keepColor />
           </Pressable>
           <Text style={styles.counter}>
             {page + 1} / {images.length}

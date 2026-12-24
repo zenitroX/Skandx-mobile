@@ -23,6 +23,11 @@ describe('shouldRetry', () => {
     expect(shouldRetry(1, { status: 500 })).toBe(true);
     expect(shouldRetry(2, { status: 500 })).toBe(false);
   });
+
+  it.each([502, 503, 504])('keeps asking while the server wakes (%p)', (status) => {
+    expect(shouldRetry(4, { status })).toBe(true);
+    expect(shouldRetry(5, { status })).toBe(false);
+  });
 });
 
 describe('retryDelay', () => {

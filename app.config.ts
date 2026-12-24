@@ -27,12 +27,18 @@ const config: ExpoConfig = {
   android: {
     package: BUNDLE_ID,
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#104770',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    // Expo's template and expo-location add these. The app draws over no other app, and the
+    // approximate location is enough to fill in a city.
+    blockedPermissions: [
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.ACCESS_FINE_LOCATION',
+    ],
     ...(GOOGLE_MAPS_KEY ? { config: { googleMaps: { apiKey: GOOGLE_MAPS_KEY } } } : {}),
   },
   web: {

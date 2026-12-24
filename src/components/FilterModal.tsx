@@ -148,7 +148,7 @@ function Checkbox({ label, checked, onPress, wide = false }: {
       accessibilityState={{ checked }}
     >
       <View style={[styles.box, checked && styles.boxOn]}>
-        {checked && <Ionicons name="checkmark" size={13} color={colors.onPrimary} />}
+        {checked && <Ionicons name="checkmark" size={13} color={colors.onPrimary} keepColor />}
       </View>
       <Text style={styles.checkLabel}>{label}</Text>
     </Pressable>

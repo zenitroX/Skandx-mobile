@@ -26,7 +26,7 @@ export const colors = {
   neutralText: '#334155',    // text on neutralSoft
   sand: '#EDEAE4',           // warm tile (website "Portal Bidding" tile)
   sandStrong: '#E8E2DB',     // warm pill ("SARFAESI & DRT")
-  heart: '#EF4444',          // saved heart
+  heart: '#EF4444',          // the solid, saved heart
 
   // Borders are intentionally invisible: separation is by surface and shadow.
   border: 'transparent',

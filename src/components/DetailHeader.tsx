@@ -45,7 +45,7 @@ export function DetailHeader({ scrollY, title, onClose, right }: DetailHeaderPro
       </Animated.View>
       <View style={[styles.row, { marginTop: insets.top + 4 }]} pointerEvents="box-none">
         <Pressable onPress={onClose} style={styles.disc} accessibilityRole="button" accessibilityLabel="Close">
-          <Ionicons name="chevron-down" size={22} color="#FFFFFF" />
+          <Ionicons name="chevron-down" size={22} color="#FFFFFF" keepColor />
         </Pressable>
         <Animated.View style={[styles.titleWrap, titleStyle]} pointerEvents="none">
           <ThemedText style={styles.title} numberOfLines={1}>

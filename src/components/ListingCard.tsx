@@ -43,11 +43,11 @@ export function ListingCard({ listing, onPress }: Props) {
           </View>
           <View style={styles.metaLine}>
             <View style={styles.place}>
-              <Ionicons name="location" size={15} color={colors.primary} />
+              <Ionicons name="location-outline" size={15} color={colors.primary} />
               <Text style={styles.metaText} numberOfLines={1}>{listing.locationLine || 'Location as per notice'}</Text>
             </View>
             <View style={styles.date}>
-              <Ionicons name="calendar" size={15} color={colors.accent} />
+              <Ionicons name="calendar-outline" size={15} color={colors.accent} />
               <Text style={[styles.metaText, styles.dateText]}>{auction}</Text>
             </View>
           </View>

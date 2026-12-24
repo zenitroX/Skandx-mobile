@@ -148,3 +148,19 @@ describe('api.auctionsByIds', () => {
     expect(res.data.map((r) => String(r.id))).toEqual(ids);
   });
 });
+
+describe('deleteAccount', () => {
+  it('deletes only the account of the given session', async () => {
+    mockFetch(200, { status: 'success' });
+    await api.deleteAccount('tok');
+    const [url, init] = (globalThis.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe('https://api.test/api/v1/me');
+    expect(init.method).toBe('DELETE');
+    expect(init.headers.Authorization).toBe('Bearer tok');
+  });
+
+  it('throws when the server could not finish, so the app does not sign out', async () => {
+    mockFetch(502, { error: 'Bad Gateway', message: 'Please try again.' });
+    await expect(api.deleteAccount('tok')).rejects.toMatchObject({ status: 502, message: 'Please try again.' });
+  });
+});

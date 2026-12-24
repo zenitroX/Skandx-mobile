@@ -21,7 +21,9 @@ export interface ThemeColors {
   textMuted: string;
   /** Tertiary labels and placeholders. */
   textFaint: string;
-  /** The single UI accent: actions, active tab, liked heart, focus. */
+  /** Icons: pure black, or white on dark. */
+  icon: string;
+  /** The single UI accent: actions, active tab, focus. */
   accent: string;
   /** Tint behind selected items. */
   accentSoft: string;
@@ -63,6 +65,7 @@ export const palettes: Record<ThemeName, ThemeColors> = {
     text: '#1A263B',
     textMuted: '#334155',
     textFaint: '#475569',
+    icon: '#000000',
     accent: BRAND_PRIMARY,
     accentSoft: '#EBF4FB',
     onAccent: '#FFFFFF',
@@ -87,6 +90,7 @@ export const palettes: Record<ThemeName, ThemeColors> = {
     text: '#F1F5F9',
     textMuted: '#CBD5E1',
     textFaint: '#AEBACB',
+    icon: '#FFFFFF',
     // The brand navy is lightened on dark so it keeps contrast (DESIGN.md 2.4).
     accent: '#5DB2EE',
     accentSoft: '#16304A',

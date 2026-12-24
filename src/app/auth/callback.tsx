@@ -2,11 +2,12 @@
 // On Android the redirect reaches the router as well as the auth session, and if Android
 // closed the app while the browser was open, this screen is the only thing that sees it.
 // Either way it finishes sign-in and returns to the app instead of "Unmatched route".
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useCloseWhenSignedIn } from '@/hooks/useCloseWhenSignedIn';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { linkErrorMessage } from '@/lib/authCallback';
 import { exchangeCodeOnce } from '@/lib/supabase';
@@ -32,7 +33,7 @@ export default function AuthCallbackScreen() {
     });
   }, [code, user]);
 
-  if (user) return <Redirect href="/(tabs)/" />;
+  useCloseWhenSignedIn();
 
   return (
     <SafeAreaView style={styles.safe}>

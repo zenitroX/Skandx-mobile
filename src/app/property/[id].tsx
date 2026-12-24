@@ -3,6 +3,7 @@
 // Layout and tokens follow DESIGN.md: cards separated by surface and shadow, serif
 // headings, tabular numbers, and the gold button only for the contact CTA.
 import { Ionicons } from '@/components/Ionicons';
+import { palettes } from '@/theme';
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -168,11 +169,7 @@ export default function PropertyDetailScreen() {
                 accessibilityLabel={!user ? 'Sign in to save' : isSaved ? 'Remove from saved' : 'Save property'}
                 accessibilityState={{ selected: isSaved, disabled: toggleSaved.isPending }}
               >
-                <Ionicons
-                  name={isSaved ? 'heart' : 'heart-outline'}
-                  size={22}
-                  color={isSaved ? colors.heart : colors.textPrimary}
-                />
+                <Ionicons name={isSaved ? 'heart' : 'heart-outline'} size={22} />
               </Pressable>
               <Pressable
                 onPress={handleShare}
@@ -362,7 +359,7 @@ export default function PropertyDetailScreen() {
           </Text>
         </View>
         <TouchableOpacity style={styles.barBtn} onPress={openAdvisor} activeOpacity={0.85} accessibilityRole="button">
-          <Ionicons name="chatbubbles-outline" size={16} color={colors.onAccent} />
+          <Ionicons name="chatbubbles-outline" size={16} color={palettes.light.icon} keepColor />
           <Text style={styles.barBtnText}>Talk to an advisor</Text>
         </TouchableOpacity>
       </View>

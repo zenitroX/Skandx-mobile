@@ -5,15 +5,15 @@ import { Ionicons } from '@/components/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
-  useWindowDimensions,
+  ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
-import Animated, { Extrapolation, interpolate, useAnimatedStyle } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
 import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
+import { FoldingHeader, HEADER, useFoldingHeader } from '@/components/TabHeader';
 import { useClosingSoon, useSiteSettings } from '@/hooks/queries';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { missingConfig } from '@/lib/config';
@@ -28,14 +28,7 @@ const TYPE_CHIPS: { bucket: TypeBucket; label: string; icon: keyof typeof Ionico
   { bucket: 'industrial', label: 'Industrial', icon: 'construct-outline' },
 ];
 
-const SIDE = 16;
-const AVATAR = 42;
-const SEARCH_H = 46;
-const SEARCH_GAP = 16;
-/** Scroll distance over which the search bar folds into an icon beside the profile button. */
-const COLLAPSE = SEARCH_GAP + SEARCH_H;
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const SIDE = HEADER.side;
 
 const openListings = (params?: Record<string, string>) =>
   router.push(params ? { pathname: '/(tabs)/listings', params } : '/(tabs)/listings');
@@ -51,32 +44,7 @@ export default function HomeScreen() {
   const closingSoon = useClosingSoon();
   const settings = useSiteSettings();
   const [refreshing, setRefreshing] = useState(false);
-  const { width } = useWindowDimensions();
-  const [barH, setBarH] = useState(54); // top bar height, measured on layout
-
-  const top = insets.top + 8;
-  const expanded = top + barH + COLLAPSE;
-  const fullW = width - 2 * SIDE - SEARCH_H - 10;
-
-  const headerStyle = useAnimatedStyle(() => ({
-    height: interpolate(scrollY.value, [0, COLLAPSE], [expanded, top + barH + 8], Extrapolation.CLAMP),
-  }));
-  // The search bar shrinks to a circle and slides up beside the profile button.
-  const searchStyle = useAnimatedStyle(() => {
-    const p = interpolate(scrollY.value, [0, COLLAPSE], [0, 1], Extrapolation.CLAMP);
-    return {
-      top: interpolate(p, [0, 1], [top + barH + SEARCH_GAP, top + (barH - AVATAR) / 2]),
-      right: interpolate(p, [0, 1], [SIDE + SEARCH_H + 10, SIDE + AVATAR + 10]),
-      width: interpolate(p, [0, 1], [fullW, AVATAR]),
-      height: interpolate(p, [0, 1], [SEARCH_H, AVATAR]),
-      borderRadius: interpolate(p, [0, 1], [14, AVATAR / 2]),
-      paddingHorizontal: interpolate(p, [0, 1], [14, (AVATAR - 18) / 2]),
-    };
-  });
-  // The placeholder text and the filter button go first, before the bar is too narrow for them.
-  const fadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scrollY.value, [0, COLLAPSE * 0.4], [1, 0], Extrapolation.CLAMP),
-  }));
+  const header = useFoldingHeader();
 
   const listings = closingSoon.data?.listings ?? [];
 
@@ -91,14 +59,14 @@ export default function HomeScreen() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingTop: expanded }}
+        contentContainerStyle={{ paddingTop: header.expanded }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
-            progressViewOffset={expanded}
+            progressViewOffset={header.expanded}
           />
         }
       >
@@ -143,7 +111,9 @@ export default function HomeScreen() {
         ) : closingSoon.isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />
         ) : (
-          <Text style={styles.empty}>No listings yet. Check back soon.</Text>
+          <Text style={styles.empty}>
+            {closingSoon.isError ? "Couldn't load listings. Pull down to try again." : 'No listings yet. Check back soon.'}
+          </Text>
         )}
 
         {/* Statutory notice (DESIGN.md section 8) */}
@@ -156,45 +126,16 @@ export default function HomeScreen() {
         <View style={{ height: insets.bottom + 96 }} />
       </Animated.ScrollView>
 
-      {/* Pinned header, drawn over the list. It also covers the status bar. */}
-      <Animated.View style={[styles.header, { paddingTop: top }, headerStyle]}>
-        <View style={styles.topBar} onLayout={(e) => setBarH(e.nativeEvent.layout.height)}>
-          <View>
-            <Text style={styles.logo} accessibilityRole="header">
-              skand<Text style={styles.logoX}>X</Text>
-            </Text>
-            <Text style={styles.tagline}>Verified bank auction properties</Text>
-          </View>
-          <Pressable
-            style={styles.avatar}
-            onPress={() => router.push('/(tabs)/profile')}
-            accessibilityRole="button"
-            accessibilityLabel="Profile"
-          >
-            <Ionicons name="person-outline" size={20} color={colors.primary} />
-          </Pressable>
-        </View>
-
-        <AnimatedPressable
-          style={[styles.search, searchStyle]}
-          onPress={() => openListings()}
-          accessibilityRole="search"
-          accessibilityLabel="Search city, district or bank"
-        >
-          <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-          <Animated.Text style={[styles.searchText, fadeStyle]} numberOfLines={1}>
-            Search city, district or bank
-          </Animated.Text>
-        </AnimatedPressable>
-        <AnimatedPressable
-          style={[styles.filterBtn, { top: top + barH + SEARCH_GAP }, fadeStyle]}
-          onPress={openFilters}
-          accessibilityRole="button"
-          accessibilityLabel="Filters"
-        >
-          <Ionicons name="options-outline" size={20} color={colors.primary} />
-        </AnimatedPressable>
-      </Animated.View>
+      <FoldingHeader
+        layout={header}
+        scrollY={scrollY}
+        title={<>skand<Text style={styles.logoX}>X</Text></>}
+        titleStyle={styles.logo}
+        onSearchPress={() => openListings()}
+        onFilterPress={openFilters}
+      >
+        <Text style={styles.searchText} numberOfLines={1}>Search city, district or bank</Text>
+      </FoldingHeader>
     </View>
   );
 }
@@ -205,42 +146,18 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   configWarnTitle: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.error },
   configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
 
-  header: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: colors.background },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE },
-  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.wordmark, letterSpacing: -0.5 },
+  logo: { color: colors.wordmark },
   logoX: { color: colors.accent },
-  tagline: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 1 },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-
-  // Position and size of the search bar are animated (searchStyle); these are the fixed parts.
-  search: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-  },
   searchText: { flexShrink: 1, fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
-  filterBtn: {
-    position: 'absolute',
-    right: SIDE,
-    width: SEARCH_H,
-    height: SEARCH_H,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
-  chips: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 2, gap: 8 },
+  chips: { paddingHorizontal: SIDE, paddingTop: HEADER.chipsTop, paddingBottom: 2, gap: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 38,
+    height: HEADER.chip,
     paddingHorizontal: 14,
-    borderRadius: 19,
+    borderRadius: HEADER.chip / 2,
     backgroundColor: colors.surface,
   },
   chipText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary },

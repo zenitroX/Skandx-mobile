@@ -26,7 +26,7 @@ export default function PdfScreen() {
     ? `https://${VIEWER_HOST}/viewer?embedded=true&url=${encodeURIComponent(pdfUrl)}`
     : pdfUrl;
   // The page may only move within the document (or Google's viewer of it); any other link is blocked.
-  const allowedHosts = new Set([pdfUrl && hostOf(pdfUrl), android ? VIEWER_HOST : null]);
+  const allowedHosts = new Set([pdfUrl && hostOf(pdfUrl), android ? VIEWER_HOST : null].filter(Boolean));
 
   return (
     <View style={styles.screen}>
@@ -54,6 +54,8 @@ export default function PdfScreen() {
           style={styles.web}
           // Google's viewer needs script; a PDF drawn natively on iOS does not.
           javaScriptEnabled={android}
+          // Every URL must reach the check below: the WebView opens ones outside this list in other apps.
+          originWhitelist={['*']}
           onShouldStartLoadWithRequest={(req) => !req.isTopFrame || req.url === 'about:blank' || allowedHosts.has(hostOf(req.url))}
           startInLoadingState
           renderLoading={() => (

@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { AuthField } from '@/components/AuthField';
 import { useCreateLead } from '@/hooks/queries';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { buyerProfile } from '@/lib/display';
 import {
   buildLeadBody, enquiryErrorMessage, isSignInError, MESSAGE_MAX, validateEnquiry,
   type EnquiryErrors, type EnquiryValues,
@@ -37,7 +38,7 @@ export function EnquiryForm({ property }: { property: Property }) {
     <SignedInForm
       key={user.id}
       property={property}
-      initial={{ name: profile.full_name ?? '', phone: profile.phone ?? '', message: '' }}
+      initial={{ name: buyerProfile(profile).name ?? '', phone: profile.phone ?? '', message: '' }}
     />
   );
 }

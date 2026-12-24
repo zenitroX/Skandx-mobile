@@ -1,4 +1,4 @@
-// Heart button. Like: the heart dips, springs past full size and fills with the accent colour,
+// Heart button. Like: the heart dips, springs past full size and fills red,
 // and a light haptic plays. Unlike: the fill fades gently back to the outline. All motion is driven from gesture worklets.
 import { Ionicons } from './Ionicons';
 import { useEffect } from 'react';
@@ -10,7 +10,6 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { likeTap } from '@/lib/haptics';
-import { BRAND_PRIMARY, palettes, useTheme } from '@/theme';
 
 export interface LikeButtonProps {
   liked: boolean;
@@ -29,7 +28,6 @@ export interface LikeButtonProps {
 }
 
 export function LikeButton({ liked, onChange, size = 22, tone = 'onImage', blocks, style }: LikeButtonProps) {
-  const { colors } = useTheme();
   const box = Math.max(44, size * 2);
 
   const likedSV = useSharedValue(liked);
@@ -74,16 +72,14 @@ export function LikeButton({ liked, onChange, size = 22, tone = 'onImage', block
   const fillStyle = useAnimatedStyle(() => ({ opacity: fill.get() }));
   const outlineStyle = useAnimatedStyle(() => ({ opacity: 1 - fill.get() * 0.9 }));
   const onWhite = tone === 'card';
-  // On the white disc the colours stay the light-theme ones in both themes, for contrast.
-  const outlineColor = tone === 'onImage' ? '#FFFFFF' : onWhite ? palettes.light.text : colors.textMuted;
-  const fillColor = onWhite ? BRAND_PRIMARY : colors.accent;
   const heart = (
     <Animated.View style={heartStyle}>
       <Animated.View style={outlineStyle}>
-        <Ionicons name="heart-outline" size={size} color={outlineColor} />
+        {/* The outline is ink like other icons, but white over a photo so it shows up. The fill is red. */}
+        <Ionicons name="heart-outline" size={size} color="#FFFFFF" keepColor={tone === 'onImage'} />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, fillStyle]}>
-        <Ionicons name="heart" size={size} color={fillColor} />
+        <Ionicons name="heart" size={size} />
       </Animated.View>
     </Animated.View>
   );
