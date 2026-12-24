@@ -1,7 +1,29 @@
+import { formatDate } from './format';
+import type { Listing } from './listing';
 import {
-  keyFacts, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, sentenceCase, statedText,
-  verificationChecks,
+  keyFacts, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, sentenceCase, shareText,
+  statedText, verificationChecks,
 } from './propertyDetail';
+
+describe('shareText', () => {
+  const auctionDate = '2026-12-31T11:00:00Z';
+  const l = {
+    title: 'Bank Foreclosure Asset', routeKey: 'sbi-chennai-1', locationLine: 'Chennai, Tamil Nadu',
+    bankName: 'State Bank of India', reservePrice: 1000000, auctionDate,
+  } as Listing;
+
+  it('says which property, and links to it when the website address is set', () => {
+    expect(shareText(l, 'https://example.com')).toBe([
+      'Bank Foreclosure Asset', 'Chennai, Tamil Nadu', 'State Bank of India', 'Reserve price ₹10,00,000',
+      `Auction ${formatDate(auctionDate, true)}`, 'https://example.com/properties/sbi-chennai-1',
+    ].join('\n'));
+  });
+
+  it('leaves out what was not stated, and the link when there is no website', () => {
+    const bare = { ...l, locationLine: '', bankName: 'Not available', reservePrice: null, auctionDate: null };
+    expect(shareText(bare, '')).toBe('Bank Foreclosure Asset');
+  });
+});
 
 describe('statedText', () => {
   it('keeps real text, trimmed', () => { expect(statedText('  Anna Nagar ')).toBe('Anna Nagar'); });

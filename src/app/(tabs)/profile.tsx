@@ -1,5 +1,5 @@
-// Profile screen: avatar header, Saved and Requests tiles that open each list, buying criteria,
-// the advisory desk, and settings-style rows.
+// Profile screen: avatar header, Saved and Requests tiles that open each list, the advisory
+// desk, and settings-style rows.
 // (The website-style Account Overview layout is saved in docs/website-layout-reference/.)
 import { Ionicons } from '@/components/Ionicons';
 import { palettes } from '@/theme';
@@ -16,8 +16,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { flags } from '@/lib/flags';
 import { useMyLeads, useSiteSettings, useWatchlistIds } from '@/hooks/queries';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
-import { assetTypeLabel, buyerProfile } from '@/lib/display';
-import { isPhoneVerified } from '@/lib/phoneOtp';
+import { buyerProfile } from '@/lib/display';
 import { telHref, whatsappHref } from '@/lib/siteSettings';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
@@ -95,6 +94,8 @@ export default function ProfileScreen() {
 
   const initial = (profile.name?.[0] ?? user.email?.[0] ?? '?').toUpperCase();
   const complete = profile.complete;
+  // Only what is missing: asking again for a saved phone reads as though it did not save.
+  const missing = [!profile.phone && 'phone', !profile.city && 'city'].filter(Boolean).join(' and ');
   // A count that is still loading or failed to load shows a dash, never a made-up 0.
   const tiles = [
     { href: '/(tabs)/saved', label: 'Saved', icon: 'heart-outline', count: savedIds?.length },
@@ -124,7 +125,7 @@ export default function ProfileScreen() {
               color={complete ? colors.successText : colors.warningText}
             />
             <Text style={[styles.pillText, { color: complete ? colors.successText : colors.warningText }]}>
-              {complete ? 'Verified bidder' : 'Add phone and city to finish your profile'}
+              {complete ? 'Verified bidder' : `Add your ${missing} to finish your profile`}
             </Text>
           </View>
           <TouchableOpacity style={styles.editPill} onPress={() => router.push('/edit-profile')} accessibilityRole="button">
@@ -150,25 +151,10 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        {/* Buying criteria */}
-        <Text style={styles.heading}>Buying criteria</Text>
-        <View style={[styles.card, styles.menu]}>
-          <Criterion icon="location-outline" label="Location" value={profile.city ?? 'Not set'} />
-          <Criterion icon="business-outline" label="Asset type" value={assetTypeLabel(profile.assetType)} />
-          <Criterion icon="cash-outline" label="Budget" value={profile.budget ?? 'Not set'} />
-          {!!profile.phone && (
-            <Criterion
-              icon="call-outline"
-              label="Phone"
-              value={isPhoneVerified(user, profile.phone) ? `${profile.phone} · Verified` : profile.phone}
-            />
-          )}
-        </View>
-
         <AdvisoryDeskCard />
 
         {/* Settings-style rows */}
-        <View style={[styles.card, styles.menu, { marginTop: 24 }]}>
+        <View style={[styles.card, styles.menu]}>
           <MenuRow icon="information-circle-outline" label="About SKANDX" onPress={() => router.push('/about')} />
           <MenuRow
             icon="log-out-outline"
@@ -191,20 +177,6 @@ export default function ProfileScreen() {
         {flags.themeToggle && <ThemeToggle style={[styles.themeToggle, { top: insets.top + 10 }]} />}
       </ScrollView>
       <StatusBarScrim />
-    </View>
-  );
-}
-
-function Criterion({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
-  const colors = useLegacyColors();
-  const styles = useLegacyStyles(makeStyles);
-  return (
-    <View style={styles.criterion}>
-      <View style={styles.criterionIcon}>
-        <Ionicons name={icon} size={18} color={colors.primary} />
-      </View>
-      <Text style={styles.criterionLabel}>{label}</Text>
-      <Text style={styles.criterionValue} numberOfLines={1}>{value}</Text>
     </View>
   );
 }
@@ -304,12 +276,7 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   tileCount: { fontFamily: fonts.serif, fontSize: 22, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   tileLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary },
 
-  heading: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary, marginTop: 24, marginBottom: 10, paddingHorizontal: 4 },
-  menu: { paddingHorizontal: 14, paddingVertical: 4 },
-  criterion: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
-  criterionIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight },
-  criterionLabel: { fontSize: 14, fontFamily: fonts.sans, color: colors.textSecondary },
-  criterionValue: { flex: 1, textAlign: 'right', fontSize: 14, fontFamily: fonts.sansSemi, color: colors.textPrimary },
+  menu: { marginTop: 24, paddingHorizontal: 14, paddingVertical: 4 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
   menuLabel: { flex: 1, fontSize: 15, fontFamily: fonts.sansMedium },
 

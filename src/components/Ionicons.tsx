@@ -25,7 +25,8 @@ export function Ionicons({ name, size = 12, style, thick = true, keepColor, colo
     : /^calendar/.test(name) ? theme.brandAmber
     : theme.icon;
   // Outline strokes are 1/16 of the icon size; moving each copy 1% each way adds about 2% of the size.
-  const nudge = size * (thick ? 0.016 : 0.01);
+  // Illustration-sized icons are heavy enough already, and the offset turns their small squares into clovers.
+  const nudge = size > 48 ? 0 : size * (thick ? 0.016 : 0.01);
   return (
     <View style={style}>
       {CORNERS.map(([x, y], i) => (

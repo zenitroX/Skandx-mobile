@@ -15,6 +15,9 @@ export interface ContactSettings {
 export interface SiteSettings {
   contact: ContactSettings;
   bidding_portals: string[];
+  /** Labels only: a buyer's preferred asset type and budget are saved as these texts. */
+  asset_groups: string[];
+  budget_ranges: string[];
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -27,6 +30,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     office_address: '7th Floor, Tidel Park, Rajiv Gandhi Salai, Taramani, Chennai – 600113, Tamil Nadu',
   },
   bidding_portals: ['e-Bikray', 'IBAPI', 'MSTC', 'C1 India'],
+  asset_groups: ['Residential', 'Commercial', 'Land / Plots', 'Industrial'],
+  budget_ranges: ['Under ₹10 L', '₹10 L – ₹25 L', '₹25 L – ₹50 L', '₹50 L – ₹1 Cr', '₹1 Cr – ₹3 Cr', 'Above ₹3 Cr'],
 };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
@@ -40,6 +45,8 @@ export function mergeSiteSettings(rows: unknown): SiteSettings {
   const out: SiteSettings = {
     contact: { ...DEFAULT_SITE_SETTINGS.contact },
     bidding_portals: [...DEFAULT_SITE_SETTINGS.bidding_portals],
+    asset_groups: [...DEFAULT_SITE_SETTINGS.asset_groups],
+    budget_ranges: [...DEFAULT_SITE_SETTINGS.budget_ranges],
   };
   if (!Array.isArray(rows)) return out;
   for (const row of rows) {
@@ -53,6 +60,11 @@ export function mergeSiteSettings(rows: unknown): SiteSettings {
     } else if (key === 'bidding_portals' && Array.isArray(value)) {
       const portals = value.filter((p): p is string => typeof p === 'string' && !!p.trim());
       if (portals.length) out.bidding_portals = portals;
+    } else if ((key === 'asset_groups' || key === 'budget_ranges') && Array.isArray(value)) {
+      const labels = value
+        .map((v) => (isPlainObject(v) && typeof v.label === 'string' ? v.label.trim() : ''))
+        .filter(Boolean);
+      if (labels.length) out[key] = labels;
     }
   }
   return out;

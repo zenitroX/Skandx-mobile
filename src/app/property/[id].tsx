@@ -26,7 +26,7 @@ import { config } from '@/lib/config';
 import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import {
-  keyFacts, NOT_STATED, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, statedText,
+  keyFacts, NOT_STATED, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, shareText, statedText,
   verificationChecks, type KeyFactKind, type VerificationCheck,
 } from '@/lib/propertyDetail';
 import { FLOATING_BAR_HEIGHT, FLOATING_BAR_INSET, FLOATING_BAR_RADIUS, floatingBarFrame } from '@/lib/floatingBar';
@@ -96,9 +96,7 @@ export default function PropertyDetailScreen() {
   const l: Listing = listing;
 
   async function handleShare() {
-    const webUrl = config.webUrl;
-    const url = webUrl ? `${webUrl}/properties/${l.routeKey}` : null;
-    await Share.share({ title: l.title, message: [l.title, url].filter(Boolean).join('\n') });
+    await Share.share({ title: l.title, message: shareText(l, config.webUrl) });
   }
 
   function handleSave() {

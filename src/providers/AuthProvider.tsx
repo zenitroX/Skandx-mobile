@@ -18,8 +18,11 @@ export interface ProfileMetadata {
   phone?: string;
   /** Preferred city or district (shared with the web app). null removes it. */
   city?: string | null;
-  preferred_asset_type?: string;
-  budget?: string;
+  /** The website's keys for buying criteria; the older app keys below are only ever cleared. */
+  preferredAssetType?: string | null;
+  preferredBudget?: string | null;
+  preferred_asset_type?: string | null;
+  budget?: string | null;
   [key: string]: unknown;
 }
 

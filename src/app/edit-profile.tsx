@@ -1,17 +1,18 @@
-// Edit profile: name, mobile number (verified by SMS code) and preferred location.
-// Opened from Profile; saving returns there.
+// Edit profile: name, mobile number (verified by SMS code) and the buying criteria (preferred
+// location, asset type and budget). Opened from Profile; saving returns there.
 import { Redirect, router } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Ionicons } from '@/components/Ionicons';
 import { LocationMapPreview } from '@/components/LocationMapPreview';
+import { useSiteSettings } from '@/hooks/queries';
 import { type Coords, useCurrentPlace } from '@/hooks/useCurrentPlace';
-import { buyerProfile } from '@/lib/display';
+import { assetTypeLabel, buyerProfile } from '@/lib/display';
 import { parseIndianMobile, parsePhone } from '@/lib/phone';
 import { isPhoneVerified, otpErrorMessage } from '@/lib/phoneOtp';
 import { locationFailureMessage, PLACE_MAX } from '@/lib/place';
@@ -31,6 +32,9 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(profile.name ?? '');
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [city, setCity] = useState(profile.city ?? '');
+  const [assetType, setAssetType] = useState(profile.assetType);
+  const [budget, setBudget] = useState(profile.budget);
+  const settings = useSiteSettings();
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locationNote, setLocationNote] = useState<string | null>(null);
   const { detect, detecting } = useCurrentPlace();
@@ -54,7 +58,12 @@ export default function EditProfileScreen() {
       // The website reads `name`, older app builds `full_name`: keep both in step.
       const fullName = name.trim() || undefined;
       // An empty location removes it (null), so the web app stops showing the old city.
-      const update: ProfileMetadata = { name: fullName, full_name: fullName, phone: phone.trim() || undefined, city: city.trim() || null };
+      const update: ProfileMetadata = {
+        name: fullName, full_name: fullName, phone: phone.trim() || undefined, city: city.trim() || null,
+        // The website's keys. Older app builds' keys are cleared, so an old value can't come back.
+        preferredAssetType: assetType, preferred_asset_type: null,
+        preferredBudget: budget, budget: null,
+      };
       await updateProfile(update);
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)/profile');
@@ -174,6 +183,15 @@ export default function EditProfileScreen() {
           {locationNote && <Text style={styles.note}>{locationNote}</Text>}
           {coords && <LocationMapPreview coords={coords} title={city || undefined} />}
 
+          <Choices
+            label="Asset type"
+            options={withSaved(['All', ...settings.asset_groups], profile.assetType)}
+            value={assetType}
+            onChange={setAssetType}
+            show={assetTypeLabel}
+          />
+          <Choices label="Budget" options={withSaved(settings.budget_ranges, profile.budget)} value={budget} onChange={setBudget} />
+
           <TouchableOpacity style={[styles.primaryBtn, saving && styles.dim]} onPress={saveProfile} disabled={saving}>
             {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.primaryBtnText}>Save Profile</Text>}
           </TouchableOpacity>
@@ -183,7 +201,49 @@ export default function EditProfileScreen() {
   );
 }
 
+// A value saved elsewhere that is not in today's list is still offered, as on the website.
+const withSaved = (list: string[], saved: string | null) => (saved && !list.includes(saved) ? [...list, saved] : list);
+
+/** One pick from a list; tapping the picked one again clears it. */
+function Choices({ label, options, value, onChange, show = (option) => option }: {
+  label: string;
+  options: string[];
+  value: string | null;
+  onChange(next: string | null): void;
+  show?(option: string): string;
+}) {
+  const styles = useLegacyStyles(makeStyles);
+  return (
+    <View style={styles.group}>
+      <Text style={styles.groupLabel}>{label}</Text>
+      <View style={styles.chips}>
+        {options.map((option) => {
+          const on = option === value;
+          return (
+            <Pressable
+              key={option}
+              style={[styles.chip, on && styles.chipOn]}
+              onPress={() => onChange(on ? null : option)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+            >
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>{show(option)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const makeStyles = (colors: LegacyColors) => StyleSheet.create({
+  group: { gap: 8, marginTop: 6 },
+  groupLabel: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.textSecondary },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.surfaceSubtle },
+  chipOn: { backgroundColor: colors.primaryLight },
+  chipText: { fontSize: 13, fontFamily: fonts.sans, color: colors.textPrimary },
+  chipTextOn: { fontFamily: fonts.sansSemi, color: colors.primary },
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16 },
   card: { backgroundColor: colors.surface, borderRadius: 16, padding: 14, gap: 10 },

@@ -27,6 +27,15 @@ describe('mergeSiteSettings', () => {
     expect(portalList(mergeSiteSettings([{ key: 'bidding_portals', value: ['IBAPI', ' '] }]))).toBe('IBAPI');
   });
 
+  it('takes the labels of the asset types and budgets the website sets', () => {
+    const merged = mergeSiteSettings([
+      { key: 'budget_ranges', value: [{ id: 'a', label: 'Under ₹50 L' }, { id: 'b' }, 'junk'] },
+      { key: 'asset_groups', value: [] },
+    ]);
+    expect(merged.budget_ranges).toEqual(['Under ₹50 L']);
+    expect(merged.asset_groups).toEqual(DEFAULT_SITE_SETTINGS.asset_groups);
+  });
+
   it('does not let a merge change the defaults', () => {
     mergeSiteSettings([{ key: 'contact', value: { hotline_tel: '999' } }]);
     expect(DEFAULT_SITE_SETTINGS.contact.hotline_tel).toBe('18002027526');

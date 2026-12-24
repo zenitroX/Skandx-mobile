@@ -54,12 +54,10 @@ export default function WelcomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.topRow}>
-        {index > 0 ? (
+        {index > 0 && (
           <Pressable style={styles.backBtn} onPress={() => goTo(index - 1)} accessibilityRole="button" accessibilityLabel="Previous">
             <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
           </Pressable>
-        ) : (
-          <View style={styles.backBtn} />
         )}
       </View>
 
