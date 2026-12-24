@@ -2,7 +2,7 @@
 // DESIGN.md section 8: never imply a value the notice does not give. The price, auction date,
 // location and bank say "Not stated"; other missing values are left off the page.
 
-import { formatIndianNumber } from './format';
+import { formatDate, formatIndianNumber, formatINR } from './format';
 import type { Listing } from './listing';
 
 export const NOT_STATED = 'Not stated';
@@ -13,6 +13,18 @@ const MISSING_TEXT = /^(not available|not stated|not applicable|n\/?a|nil|none|u
 export function statedText(value: string | null | undefined): string | null {
   const t = value?.trim();
   return t && !MISSING_TEXT.test(t) ? t : null;
+}
+
+/** What Share sends. Titles are often generic, so it also says where, how much and when. */
+export function shareText(l: Listing, webUrl: string): string {
+  return [
+    l.title,
+    statedText(l.locationLine),
+    statedText(l.bankName),
+    l.reservePrice != null && `Reserve price ${formatINR(l.reservePrice)}`,
+    l.auctionDate && `Auction ${formatDate(l.auctionDate, true)}`,
+    webUrl && `${webUrl}/properties/${l.routeKey}`,
+  ].filter(Boolean).join('\n');
 }
 
 /** "LEGAL_TITLE_CHECKED" or "legal_title_checked" -> "Legal title checked". */

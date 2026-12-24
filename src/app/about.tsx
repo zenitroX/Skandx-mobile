@@ -1,7 +1,7 @@
 import { ScrollView, View, Text, StyleSheet, Linking, Pressable, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import Constants from 'expo-constants';
-import { useStats } from '@/hooks/queries';
+import { useSiteSettings, useStats } from '@/hooks/queries';
 import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { formatINRCompact, formatIndianNumber } from '@/lib/format';
 import { fonts } from '@/lib/typography';
@@ -66,6 +66,8 @@ function StatCards() {
 
 export default function AboutScreen() {
   const styles = useLegacyStyles(makeStyles);
+  // The support address the website shows, editable there without an app update.
+  const { support_email: email } = useSiteSettings().contact;
   return (
     <>
       <Stack.Screen options={{ title: 'About SKANDX' }} />
@@ -97,7 +99,7 @@ export default function AboutScreen() {
         </Section>
 
         <Section title="Contact & support">
-          <Row label="Email" value="hello@skandx.in" url="mailto:hello@skandx.in" />
+          <Row label="Email" value={email} url={`mailto:${email}`} />
           <Row label="Website" value="skandx.in/contact" url="https://skandx.in/contact" />
         </Section>
 

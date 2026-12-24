@@ -48,7 +48,8 @@ export function PhotoViewer({ images, index, onClose }: PhotoViewerProps) {
           <Text style={styles.counter}>
             {page + 1} / {images.length}
           </Text>
-          <View style={styles.btn} />
+          {/* As wide as the close button, so the counter stays centred. */}
+          <View style={styles.spacer} />
         </View>
       </View>
     </Modal>
@@ -66,5 +67,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
+  spacer: { width: 44 },
   counter: { color: '#FFFFFF', fontSize: 14, fontVariant: ['tabular-nums'] },
 });

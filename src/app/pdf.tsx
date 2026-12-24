@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@/components/Ionicons';
 import { useAuction } from '@/hooks/queries';
@@ -17,6 +18,7 @@ const hostOf = (url: string) => /^https?:\/\/([^/?#]+)/i.exec(url)?.[1].toLowerC
 export default function PdfScreen() {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { data, isLoading } = useAuction(id);
   const pdfUrl = data?.listing.noticePdfUrl ?? null;
@@ -29,7 +31,8 @@ export default function PdfScreen() {
   const allowedHosts = new Set([pdfUrl && hostOf(pdfUrl), android ? VIEWER_HOST : null].filter(Boolean));
 
   return (
-    <View style={styles.screen}>
+    // Ends above the gesture bar, which would otherwise cover the viewer's page controls.
+    <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
       <Stack.Screen
         options={{
           title: 'Bank sale notice',

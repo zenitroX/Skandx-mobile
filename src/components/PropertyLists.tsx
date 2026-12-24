@@ -116,9 +116,10 @@ export function EnquiryList() {
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle} numberOfLines={1}>{lead.propertyTitle ?? lead.propertyId}</Text>
               <Text style={styles.rowSub}>{titleCase(lead.inquiryType)}  ·  {formatDate(lead.createdAt)}</Text>
-            </View>
-            <View style={[styles.statusPill, { backgroundColor: tone.bg }]}>
-              <Text style={[styles.statusText, { color: tone.fg }]}>{titleCase(lead.status)}</Text>
+              {/* Under the text: beside it, the status left too little width for the title and date. */}
+              <View style={[styles.statusPill, styles.leadStatus, { backgroundColor: tone.bg }]}>
+                <Text style={[styles.statusText, { color: tone.fg }]}>{titleCase(lead.status)}</Text>
+              </View>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textDisabled} />
           </TouchableOpacity>
@@ -148,5 +149,6 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   rowDate: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary },
   statusPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   statusText: { fontSize: 11, fontFamily: fonts.sansSemi },
+  leadStatus: { alignSelf: 'flex-start', marginTop: 6 },
   leadRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
 });
