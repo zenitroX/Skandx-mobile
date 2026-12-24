@@ -31,30 +31,6 @@ export function auctionStatus(value: string | null | undefined, now: Date = new 
   return { text, tone: days <= 7 ? 'soon' : 'later' };
 }
 
-/** "Good morning" / "Good afternoon" / "Good evening", by the time in India. */
-export function greeting(now: Date = new Date()): string {
-  const hour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-/** First word of the full name, else the part of the email before "@", else null. */
-export function firstName(fullName: string | null | undefined, email: string | null | undefined): string | null {
-  const name = fullName?.trim().split(/\s+/)[0];
-  if (name) return name;
-  const local = email?.split('@')[0]?.trim();
-  return local || null;
-}
-
-/** "Physical possession", "Symbolic possession", or "Possession as per notice". */
-export function possessionLine(type: string | null | undefined): string {
-  const t = type?.trim().toUpperCase();
-  if (t === 'PHYSICAL') return 'Physical possession';
-  if (t === 'SYMBOLIC') return 'Symbolic possession';
-  return 'Possession as per notice';
-}
-
 export interface BuyerProfile {
   name: string | null;
   phone: string | null;

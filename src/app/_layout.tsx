@@ -114,20 +114,9 @@ function RootStack() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        {/* Transparent so dragging the detail down reveals the list it came from. */}
-        <Stack.Screen
-          name="listing/[id]"
-          options={{
-            headerShown: false,
-            presentation: 'containedTransparentModal',
-            animation: 'fade',
-            contentStyle: { backgroundColor: 'transparent' },
-          }}
-        />
         {/* Fade, so the tab bar and the property page's action bar (same pill, same spot) blend into each other. */}
         <Stack.Screen name="property/[id]" options={{ title: '', headerBackTitle: 'Back', animation: 'fade' }} />
         <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="compare" options={{ title: 'Compare Properties', presentation: 'modal' }} />
         <Stack.Screen name="auth/sign-in" options={{ title: 'Sign In', headerShown: false }} />
         <Stack.Screen name="auth/sign-up" options={{ title: 'Create Account', headerShown: false }} />
         <Stack.Screen name="auth/forgot-password" options={{ title: 'Reset Password' }} />

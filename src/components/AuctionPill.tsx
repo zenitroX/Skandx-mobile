@@ -11,18 +11,15 @@ const tones = (colors: LegacyColors): Record<AuctionTone, { bg: string; fg: stri
   later: { bg: colors.primaryLight, fg: colors.primary },
 });
 
-/**
- * "In 6 days" / "Today" / "Auction closed" pill, coloured like the website's watchlist.
- * `glass` is for sitting on top of a photo: a frosted white fill instead of the tone colour.
- */
-export function AuctionPill({ date, glass = false }: { date: string | null | undefined; glass?: boolean }) {
+/** "In 6 days" / "Today" / "Auction closed" pill, coloured like the website's watchlist. */
+export function AuctionPill({ date }: { date: string | null | undefined }) {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
   const status = auctionStatus(date);
   if (!status) return null;
   const tone = tones(colors)[status.tone];
   return (
-    <View style={[styles.pill, { backgroundColor: glass ? colors.glassSolid : tone.bg }]}>
+    <View style={[styles.pill, { backgroundColor: tone.bg }]}>
       <Text style={[styles.text, { color: tone.fg }]}>{status.text}</Text>
     </View>
   );

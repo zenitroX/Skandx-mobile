@@ -126,11 +126,6 @@ describe('api client', () => {
     mockFetch(429, { error: 'Rate limit exceeded. Please wait 60 seconds.' }, { 'Retry-After': '60' });
     await expect(api.createLead(body, 'tok')).rejects.toMatchObject({ status: 429, retryAfterSeconds: 60 });
   });
-
-  it('unwraps a {data: []} envelope for districts', async () => {
-    mockFetch(200, { data: [{ district: 'Chennai', count: 3 }] });
-    await expect(api.districts()).resolves.toEqual([{ district: 'Chennai', count: 3 }]);
-  });
 });
 
 describe('api.auctionsByIds', () => {

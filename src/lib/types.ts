@@ -99,11 +99,6 @@ export interface AuctionDetailResponse {
   data: ApiListing;
 }
 
-export interface DistrictCount {
-  district: string;
-  count: number;
-}
-
 export interface Stats {
   assets_listed: number | null;
   auctions_tracked: number | null;

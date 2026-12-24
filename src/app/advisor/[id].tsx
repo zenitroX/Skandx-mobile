@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { buyerProfile } from '@/lib/display';
-import { DUPLICATE_REQUEST_MESSAGE } from '@/lib/enquiry';
+import { enquiryErrorMessage, MESSAGE_MAX } from '@/lib/enquiry';
 import { parsePhone } from '@/lib/phone';
 import type { InquiryType } from '@/lib/types';
 import { fonts } from '@/lib/typography';
@@ -75,14 +75,8 @@ export default function AdvisorScreen() {
       });
       setLeadCode(res.leadCode);
       setSubmitted(true);
-    } catch (e: any) {
-      if (e?.status === 409) {
-        setError(DUPLICATE_REQUEST_MESSAGE);
-      } else if (e?.status === 429) {
-        setError('Too many requests. Please wait a moment and try again.');
-      } else {
-        setError(e?.message ?? 'Failed to submit. Please try again.');
-      }
+    } catch (e) {
+      setError(enquiryErrorMessage(e));
     }
   }
 
@@ -155,6 +149,7 @@ export default function AdvisorScreen() {
               placeholder="Message (optional)"
               value={message}
               onChangeText={setMessage}
+              maxLength={MESSAGE_MAX}
               multiline
               placeholderTextColor={colors.textTertiary}
             />

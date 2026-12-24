@@ -102,12 +102,6 @@ export function joinPlaceParts(parts: (string | null | undefined)[]): string {
   return out.join(', ');
 }
 
-/** The public auction site a bid link points to: "https://www.baanknet.com/x" -> "baanknet.com". */
-export function portalHost(url: string | null | undefined): string | null {
-  const m = /^https?:\/\/(?:www\.)?([^/:?#\s]+)/i.exec(url ?? '');
-  return m ? m[1].toLowerCase() : null;
-}
-
 function str(value: unknown): string | null {
   if (typeof value === 'string') {
     const t = value.trim();

@@ -13,7 +13,6 @@ export const queryKeys = {
   auctions: (filters: AuctionFilters) => ['auctions', filters] as const,
   auction: (key: string) => ['auction', key] as const,
   byIds: (ids: string[]) => ['auctions-by-ids', [...ids].sort()] as const,
-  districts: ['districts'] as const,
   stats: ['stats'] as const,
   siteSettings: ['site-settings'] as const,
   closingSoon: ['closing-soon'] as const,
@@ -22,11 +21,9 @@ export const queryKeys = {
   watchlist: (uid?: string) => ['watchlist', uid] as const,
 };
 
-/** keepPrevious: show the last results while new filters load (live search and the price slider). */
-export function useAuctionList(filters: AuctionFilters, opts?: { keepPrevious?: boolean }) {
+export function useAuctionList(filters: AuctionFilters) {
   return useInfiniteQuery({
     queryKey: queryKeys.auctions(filters),
-    placeholderData: opts?.keepPrevious ? keepPreviousData : undefined,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => api.listAuctions({ ...filters, page: pageParam, limit: PAGE_SIZE }, signal),
     getNextPageParam: (last, _all, lastPage) => {
@@ -81,14 +78,6 @@ export function useAuctionsByIds(ids: string[]) {
       const byId = new Map(mapped.map((l) => [l.id, l]));
       return ids.map((id) => byId.get(id)).filter((l): l is Listing => !!l);
     },
-  });
-}
-
-export function useDistricts() {
-  return useQuery({
-    queryKey: queryKeys.districts,
-    queryFn: ({ signal }) => api.districts(signal),
-    staleTime: 10 * 60_000,
   });
 }
 

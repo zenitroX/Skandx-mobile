@@ -8,7 +8,6 @@ import type {
   AuctionListResponse,
   CreateLeadBody,
   CreateLeadResponse,
-  DistrictCount,
   MyLead,
   StatsResponse,
 } from './types';
@@ -143,13 +142,6 @@ export const api = {
 
   getAuction(idOrSlug: string, signal?: AbortSignal) {
     return request<AuctionDetailResponse>(`/api/v1/auctions/${encodeURIComponent(idOrSlug)}`, { signal });
-  },
-
-  async districts(signal?: AbortSignal): Promise<DistrictCount[]> {
-    const res = await request<any>('/api/v1/districts', { signal });
-    // Brief documents an array; accept a {data: [...]} envelope too.
-    const rows = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-    return rows as DistrictCount[];
   },
 
   stats(signal?: AbortSignal) {

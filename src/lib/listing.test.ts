@@ -1,4 +1,4 @@
-import { isPlaceholderValue, joinPlaceParts, mapListing, portalHost, typeBucketFor } from './listing';
+import { isPlaceholderValue, joinPlaceParts, mapListing, typeBucketFor } from './listing';
 import type { ApiListing } from './types';
 
 const base = { id: 42, slug: null } as unknown as ApiListing;
@@ -134,18 +134,6 @@ describe('isPlaceholderValue', () => {
     '%p -> %p',
     (value, expected) => expect(isPlaceholderValue(value)).toBe(expected),
   );
-});
-
-describe('portalHost', () => {
-  it('returns the bare host of the bidding link', () => {
-    expect(portalHost('https://www.baanknet.com/eauction/123?x=1')).toBe('baanknet.com');
-    expect(portalHost('https://ibapi.in')).toBe('ibapi.in');
-  });
-
-  it('returns null without a usable link', () => {
-    expect(portalHost(null)).toBeNull();
-    expect(portalHost('not a url')).toBeNull();
-  });
 });
 
 describe('mapListing links', () => {

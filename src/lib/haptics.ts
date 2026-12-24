@@ -11,12 +11,3 @@ export function lightTap(): void {
       : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   p.catch(() => {});
 }
-
-/** A light but slightly firmer confirmation, for a like. */
-export function likeTap(): void {
-  const p =
-    Platform.OS === 'android'
-      ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm)
-      : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  p.catch(() => {});
-}
