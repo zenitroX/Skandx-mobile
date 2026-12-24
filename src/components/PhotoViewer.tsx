@@ -1,7 +1,7 @@
 // Full-screen photo viewer, opened by tapping a photo on the listing detail screen. It starts on the
 // tapped photo, swipes sideways between photos, and reports the page it closed on so the gallery
 // behind it can follow.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from './Ionicons';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -43,7 +43,7 @@ export function PhotoViewer({ images, index, onClose }: PhotoViewerProps) {
         />
         <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
           <Pressable onPress={close} style={styles.btn} accessibilityRole="button" accessibilityLabel="Close photos">
-            <Ionicons name="close" size={22} color="#FFFFFF" />
+            <Ionicons name="close" size={22} color="#FFFFFF" keepColor />
           </Pressable>
           <Text style={styles.counter}>
             {page + 1} / {images.length}

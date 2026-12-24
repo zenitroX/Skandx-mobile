@@ -1,4 +1,4 @@
-import { assetTypeLabel, auctionStatus, buyerProfile, firstName, greeting, possessionLine } from './display';
+import { assetTypeLabel, auctionStatus, buyerProfile } from './display';
 
 // 11 Dec 2026, 10:50 pm in India (17:20 UTC).
 const NOW = new Date('2026-12-11T17:20:00Z');
@@ -25,34 +25,6 @@ describe('auctionStatus', () => {
   it('returns null without a usable date', () => {
     expect(auctionStatus(null, NOW)).toBeNull();
     expect(auctionStatus('not a date', NOW)).toBeNull();
-  });
-});
-
-describe('greeting', () => {
-  it('uses the time in India', () => {
-    expect(greeting(NOW)).toBe('Good evening');
-    expect(greeting(new Date('2026-12-11T03:00:00Z'))).toBe('Good morning'); // 8:30 am IST
-    expect(greeting(new Date('2026-12-11T08:00:00Z'))).toBe('Good afternoon'); // 1:30 pm IST
-  });
-});
-
-describe('firstName', () => {
-  it('prefers the first word of the full name', () => {
-    expect(firstName('  Rajesh S ', 'r@example.com')).toBe('Rajesh');
-  });
-
-  it('falls back to the email name, then null', () => {
-    expect(firstName('', 'buyer@example.com')).toBe('buyer');
-    expect(firstName(null, null)).toBeNull();
-  });
-});
-
-describe('possessionLine', () => {
-  it('names known possession types and falls back to the notice', () => {
-    expect(possessionLine('physical')).toBe('Physical possession');
-    expect(possessionLine('SYMBOLIC')).toBe('Symbolic possession');
-    expect(possessionLine('UNKNOWN')).toBe('Possession as per notice');
-    expect(possessionLine(null)).toBe('Possession as per notice');
   });
 });
 

@@ -1,17 +1,21 @@
-// Listings screen: search, a filter sheet, and infinite scroll.
-import { Ionicons } from '@expo/vector-icons';
+// Listings screen: search, a filter sheet, and infinite scroll. The header is pinned and folds
+// on scroll like Home's.
+import { Ionicons } from '@/components/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
+  TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
 import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
-import { StatusBarScrim } from '@/components/StatusBarScrim';
+import { FoldingHeader, HEADER, useFoldingHeader } from '@/components/TabHeader';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { useAuctionList, useFacets } from '@/hooks/queries';
 import { fonts } from '@/lib/typography';
@@ -46,6 +50,8 @@ const TYPE_OPTIONS: { bucket: TypeBucket; label: string }[] = [
 ];
 
 const DISTRICTS_COLLAPSED = 4;
+/** Filter sheet open/close spring: settles quickly with almost no overshoot. */
+const SHEET_SPRING = { damping: 26, stiffness: 220, mass: 1 };
 
 interface Filters {
   districts: string[];
@@ -118,58 +124,38 @@ export default function ListingsScreen() {
     setRefreshing(false);
   }
 
+  const header = useFoldingHeader();
+  const listRef = useRef<FlatList>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Also what a tap on the folded search icon does: back to the top, ready to type.
+  function openSearch() {
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    inputRef.current?.focus();
+  }
+
   return (
     <View style={styles.safe}>
       <Animated.FlatList
+        ref={listRef}
         data={listings}
         onScroll={onScroll}
         scrollEventThrottle={16}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 16 }}
+        contentContainerStyle={{ paddingTop: header.expanded, paddingHorizontal: HEADER.side }}
         keyboardShouldPersistTaps="handled"
+        // Scrolling folds the search bar away, so close the keyboard with it.
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
-            progressViewOffset={insets.top}
+            progressViewOffset={header.expanded}
           />
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <Text style={styles.pageTitle} accessibilityRole="header">Listings</Text>
-              {data?.total != null && (
-                <Text style={styles.count}>
-                  <Text style={styles.countStrong}>{data.total}</Text> {data.total === 1 ? 'property' : 'properties'}
-                </Text>
-              )}
-            </View>
-
-            <View style={styles.searchRow}>
-              <View style={styles.searchBox}>
-                <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Search by city, locality, or bank…"
-                  placeholderTextColor={colors.textTertiary}
-                  value={q}
-                  onChangeText={setQ}
-                  returnKeyType="search"
-                  clearButtonMode="while-editing"
-                />
-              </View>
-              <TouchableOpacity style={styles.filterBtn} onPress={() => setFilterVisible(true)} accessibilityLabel="Filters">
-                <Ionicons name="options-outline" size={20} color={colors.primary} />
-                {count > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{count}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            </View>
-
             {/* Sort: swipeable chips, edge to edge */}
             <ScrollView
               horizontal
@@ -213,7 +199,8 @@ export default function ListingsScreen() {
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
-          isLoading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} /> : (
+          // A failed load already shows its message above; it must not also claim there are no matches.
+          isLoading ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} /> : isError ? undefined : (
             <Text style={styles.empty}>No listings match your search.</Text>
           )
         }
@@ -225,7 +212,35 @@ export default function ListingsScreen() {
           </>
         }
       />
-      <StatusBarScrim />
+
+      <FoldingHeader
+        layout={header}
+        scrollY={scrollY}
+        title="Listings"
+        aside={data?.total != null && (
+          <Text style={styles.count}>
+            <Text style={styles.countStrong}>{data.total}</Text> {data.total === 1 ? 'property' : 'properties'}
+          </Text>
+        )}
+        onSearchPress={openSearch}
+        onFilterPress={() => setFilterVisible(true)}
+        badge={count > 0 && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{count}</Text>
+          </View>
+        )}
+      >
+        <TextInput
+          ref={inputRef}
+          style={styles.searchInput}
+          placeholder="Search by city, locality, or bank…"
+          placeholderTextColor={colors.textTertiary}
+          value={q}
+          onChangeText={setQ}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+        />
+      </FoldingHeader>
 
       <FilterSheet
         visible={filterVisible}
@@ -250,20 +265,70 @@ function FilterSheet({ visible, onClose, districts, banks, applied, onApply }: {
   applied: Filters;
   onApply(next: Filters): void;
 }) {
+  const styles = useLegacyStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // How far the sheet is pushed down: 0 = open, height = off screen.
+  const offset = useSharedValue(height);
+
+  useEffect(() => {
+    if (visible) offset.set(withSpring(0, SHEET_SPRING));
+  }, [visible, offset]);
+
+  // Slide the sheet away first, then let the parent unmount it.
+  const dismiss = useCallback((after: () => void) => {
+    offset.set(withTiming(height, { duration: 220 }, (done) => {
+      if (done) scheduleOnRN(after);
+    }));
+  }, [offset, height]);
+  const close = useCallback(() => dismiss(onClose), [dismiss, onClose]);
+
+  // Drag the top of the sheet down to close it; a short or slow drag springs back.
+  const drag = usePanGesture({
+    activeOffsetY: 8,
+    onUpdate: (e) => {
+      'worklet';
+      offset.set(Math.max(0, e.translationY));
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.translationY > 120 || e.velocityY > 900) scheduleOnRN(close);
+      else offset.set(withSpring(0, SHEET_SPRING));
+    },
+  });
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: interpolate(offset.get(), [0, height], [1, 0]) }));
+
   // Mounted only while open, so the draft starts from the applied filters each time.
+  // A sheet with rounded top corners over a dimmed screen; tapping the dimmed strip closes it.
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="none" onRequestClose={close}>
       {visible && (
-        <FilterBody districts={districts} banks={banks} applied={applied} onClose={onClose} onApply={onApply} />
+        <GestureHandlerRootView style={styles.modalRoot}>
+          <Animated.View style={[styles.backdrop, backdropStyle]} />
+          <Pressable style={{ height: insets.top + 24 }} onPress={close} accessibilityLabel="Close filters" />
+          <Animated.View style={[styles.modalRoot, sheetStyle]}>
+            <FilterBody
+              districts={districts}
+              banks={banks}
+              applied={applied}
+              drag={drag}
+              onClose={close}
+              onApply={(next) => dismiss(() => onApply(next))}
+            />
+          </Animated.View>
+        </GestureHandlerRootView>
       )}
     </Modal>
   );
 }
 
-function FilterBody({ districts, banks, applied, onClose, onApply }: {
+function FilterBody({ districts, banks, applied, drag, onClose, onApply }: {
   districts: string[];
   banks: string[];
   applied: Filters;
+  drag: ReturnType<typeof usePanGesture>;
   onClose(): void;
   onApply(next: Filters): void;
 }) {
@@ -280,17 +345,23 @@ function FilterBody({ districts, banks, applied, onClose, onApply }: {
   const allDistricts = draft.districts.length === 0;
 
   return (
-    <SafeAreaView style={styles.sheet} edges={['top', 'bottom']}>
-      <View style={styles.sheetHeader}>
-        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close filters">
-          <Ionicons name="close" size={22} color={colors.textPrimary} />
-        </Pressable>
-        <Text style={styles.sheetTitle}>Filters</Text>
-        <Pressable onPress={() => setDraft(filtersFromRoute())} hitSlop={10} style={styles.resetRow}>
-          <Ionicons name="refresh-outline" size={15} color={colors.textSecondary} />
-          <Text style={styles.resetText}>Reset</Text>
-        </Pressable>
-      </View>
+    <SafeAreaView style={styles.sheet} edges={['bottom']}>
+      {/* The handle and title row are the drag area for closing */}
+      <GestureDetector gesture={drag}>
+        <View>
+          <View style={styles.grabber} />
+          <View style={styles.sheetHeader}>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close filters">
+              <Ionicons name="close" size={22} color={colors.textPrimary} />
+            </Pressable>
+            <Text style={styles.sheetTitle}>Filters</Text>
+            <Pressable onPress={() => setDraft(filtersFromRoute())} hitSlop={10} style={styles.resetRow}>
+              <Ionicons name="refresh-outline" size={15} color={colors.textSecondary} />
+              <Text style={styles.resetText}>Reset</Text>
+            </Pressable>
+          </View>
+        </View>
+      </GestureDetector>
 
       <ScrollView contentContainerStyle={styles.sheetBody}>
         <Text style={styles.section}>CITY / DISTRICT</Text>
@@ -378,7 +449,7 @@ function Checkbox({ label, checked, onPress, wide = false }: {
       accessibilityState={{ checked }}
     >
       <View style={[styles.box, checked && styles.boxOn]}>
-        {checked && <Ionicons name="checkmark" size={13} color={colors.onPrimary} />}
+        {checked && <Ionicons name="checkmark" size={13} color={colors.onPrimary} keepColor />}
       </View>
       <Text style={styles.checkLabel}>{label}</Text>
     </Pressable>
@@ -387,37 +458,16 @@ function Checkbox({ label, checked, onPress, wide = false }: {
 
 const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  header: { paddingBottom: 14 },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  pageTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 33, letterSpacing: -0.4, color: colors.textPrimary },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
+  header: { paddingBottom: 20 },
   countStrong: { fontFamily: fonts.sansBold, color: colors.textPrimary },
   // Edge to edge: the scroll view cancels the list's 16px side padding.
   sortScroll: { marginHorizontal: -16, flexGrow: 0 },
-  sortRow: { paddingHorizontal: 16, paddingTop: 12, gap: 8 },
-  sortChip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.surface },
+  sortRow: { paddingHorizontal: 16, paddingTop: HEADER.chipsTop, paddingBottom: 2, gap: 8 },
+  sortChip: { height: HEADER.chip, paddingHorizontal: 14, borderRadius: HEADER.chip / 2, justifyContent: 'center', backgroundColor: colors.surface },
   sortChipOn: { backgroundColor: colors.primary },
   sortChipText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary },
   sortChipTextOn: { fontFamily: fonts.sansSemi, color: colors.onPrimary },
-  searchInput: { flex: 1, fontSize: 14, color: colors.textPrimary, paddingVertical: 0 },
-  filterBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  searchInput: { flex: 1, fontSize: 14, fontFamily: fonts.sans, color: colors.textPrimary, paddingVertical: 0 },
   badge: {
     position: 'absolute',
     top: -4,
@@ -435,7 +485,10 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: 60 },
   error: { color: colors.error, margin: 16, textAlign: 'center' },
 
-  sheet: { flex: 1, backgroundColor: colors.background },
+  modalRoot: { flex: 1 },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 10, backgroundColor: colors.textDisabled },
+  sheet: { flex: 1, backgroundColor: colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
   sheetTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.textPrimary },
   resetRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

@@ -2,16 +2,20 @@
 // documents, verification and risks, with the main actions in a bar at the bottom.
 // Layout and tokens follow DESIGN.md: cards separated by surface and shadow, serif
 // headings, tabular numbers, and the gold button only for the contact CTA.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
+import { palettes } from '@/theme';
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Share, StyleSheet, Text,
   TouchableOpacity, useWindowDimensions, View,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
 
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { PlaceholderImage } from '@/components/PlaceholderImage';
 import { SamplePhotoTag } from '@/components/SamplePhotoTag';
 import { StaleNotice } from '@/components/StaleNotice';
@@ -22,9 +26,10 @@ import { config } from '@/lib/config';
 import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import {
-  auctionBadge, keyFacts, NOT_STATED, pageIndex, possessionLabel, repeatsText, statedText,
+  keyFacts, NOT_STATED, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, statedText,
   verificationChecks, type KeyFactKind, type VerificationCheck,
 } from '@/lib/propertyDetail';
+import { FLOATING_BAR_HEIGHT, FLOATING_BAR_INSET, FLOATING_BAR_RADIUS, floatingBarFrame } from '@/lib/floatingBar';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -32,6 +37,10 @@ type IconName = keyof typeof Ionicons.glyphMap;
 
 const H_PAD = 16;
 const HERO_HEIGHT = 250;
+const THUMB_W = 72;
+const THUMB_GAP = 8;
+/** Photos slide to the next one on their own after this long; a swipe or the full-screen view pauses it. */
+const AUTO_ADVANCE_MS = 4000;
 
 const FACT_ICONS: Record<KeyFactKind, IconName> = {
   area: 'resize-outline',
@@ -57,7 +66,8 @@ export default function PropertyDetailScreen() {
   const { data: watchlistIds } = useWatchlistIds();
   const toggleSaved = useToggleSaved();
   const insets = useSafeAreaInsets();
-  const [barHeight, setBarHeight] = useState(96);
+  const { width: windowWidth } = useWindowDimensions();
+  const barFrame = floatingBarFrame(windowWidth, insets.bottom);
 
   const listing = data?.listing;
   const isSaved = !!listing && (watchlistIds ?? []).includes(listing.id);
@@ -101,9 +111,11 @@ export default function PropertyDetailScreen() {
     router.push({ pathname: '/advisor/[id]', params: { id: l.id } });
   }
 
-  const openPdf = () => { if (l.noticePdfUrl) void Linking.openURL(l.noticePdfUrl); };
+  const openPdf = () => {
+    if (l.noticePdfUrl) router.push({ pathname: '/pdf', params: { id: l.routeKey } });
+  };
   const openMap = () => {
-    if (l.locationLine) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.locationLine)}`);
+    if (mapQuery) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`);
   };
 
   const countdown = countdownLabel(l.auctionDate);
@@ -117,16 +129,30 @@ export default function PropertyDetailScreen() {
       ? l.previousReservePrice
       : null;
 
-  const areaDescription = statedText(l.areaDescription);
+  // The area text is often just the figure the chip above shows; then it is not shown again.
+  const areaText = statedText(l.areaDescription);
+  const areaDescription = restatesArea(areaText, l.areaSqft) ? null : areaText;
   const patta = statedText(l.pattaOrDoorNo);
   const pincode = statedText(l.pincode);
   const locationText = statedText(l.locationLine);
   const districtName = statedText(l.district);
+  // The same Google Maps embed the website shows, with no API key. Staff's map pin wins; otherwise the
+  // address (and pincode), which Google can only place roughly.
+  const mapQuery = l.coords
+    ? `${l.coords.latitude},${l.coords.longitude}`
+    : [locationText, pincode && !locationText?.includes(pincode) ? pincode : null].filter(Boolean).join(', ');
   const stateName = statedText(l.state);
+  // Zoom to match what is known: a pin, an address, or only the city.
+  const cityOnly = !l.coords && !pincode && onlyCityKnown(l.locationLine, districtName, stateName);
+  const mapZoom = l.coords ? 16 : cityOnly ? 11 : 14;
+  // District, state and pincode get their own rows only when the address line does not already say them.
+  const inAddress = (s: string | null) => !!s && !!locationText?.toLowerCase().includes(s.toLowerCase());
   const inspection = statedText(l.inspectionInfo);
   const description = statedText(l.description);
+  const bank = statedText(l.bankName);
   const source = statedText(l.sourcePortal);
-  const showDescription = !!description && !repeatsText(description, areaDescription);
+  const showDescription = !!description && !repeatsText(description, areaText) && !restatesArea(description, l.areaSqft);
+  const branch = statedText(l.branchName);
   const boundaries = (['north', 'east', 'south', 'west'] as const).map((dir) => ({
     dir,
     value: statedText(l.boundaries?.[dir] ?? null),
@@ -149,11 +175,7 @@ export default function PropertyDetailScreen() {
                 accessibilityLabel={!user ? 'Sign in to save' : isSaved ? 'Remove from saved' : 'Save property'}
                 accessibilityState={{ selected: isSaved, disabled: toggleSaved.isPending }}
               >
-                <Ionicons
-                  name={isSaved ? 'heart' : 'heart-outline'}
-                  size={22}
-                  color={isSaved ? colors.heart : colors.primary}
-                />
+                <Ionicons name={isSaved ? 'heart' : 'heart-outline'} size={22} />
               </Pressable>
               <Pressable
                 onPress={handleShare}
@@ -161,19 +183,19 @@ export default function PropertyDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Share property"
               >
-                <Ionicons name="share-outline" size={22} color={colors.primary} />
+                <Ionicons name="share-outline" size={22} color={colors.textPrimary} />
               </Pressable>
             </View>
           ),
         }}
       />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: barHeight + 24 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: barFrame.bottom + FLOATING_BAR_HEIGHT + 24 }]}
         showsVerticalScrollIndicator={false}
       >
         <StaleNotice source={data?.source} />
 
-        <Gallery images={l.images} sample={l.samplePhotos} badge={auctionBadge(countdown)} ended={countdown === 'Ended'} />
+        <Gallery images={l.images} sample={l.samplePhotos} />
 
         {/* Title block */}
         <View style={styles.header}>
@@ -213,45 +235,57 @@ export default function PropertyDetailScreen() {
             )}
           </View>
           {previousPrice != null && <Text style={styles.was}>Previously {formatINR(previousPrice)}</Text>}
-          <View style={styles.tiles}>
-            <StatTile label="EMD" value={money(l.emdAmount)} />
-            <StatTile label="Bid increment" value={money(l.bidIncrement)} />
-          </View>
+          {(l.emdAmount != null || l.bidIncrement != null) && (
+            <View style={styles.tiles}>
+              {l.emdAmount != null && <StatTile label="EMD" value={money(l.emdAmount)} />}
+              {l.bidIncrement != null && <StatTile label="Bid increment" value={money(l.bidIncrement)} />}
+            </View>
+          )}
         </Card>
 
-        {/* Schedule */}
+        {/* Schedule: the heading names the auction date, so that row has no label of its own */}
         <Card title="Auction schedule" icon="calendar-outline">
           <ScheduleRow
             icon="hammer-outline"
-            label="Auction"
             value={l.auctionDate ? formatDate(l.auctionDate, true) : NOT_STATED}
             note={countdown}
+            large
           />
-          <ScheduleRow
-            icon="wallet-outline"
-            label="EMD deadline"
-            value={l.emdLastDate ? formatDate(l.emdLastDate, true) : NOT_STATED}
-            note={emdCountdown === 'Ended' ? 'Closed' : emdCountdown}
-          />
+          {l.emdLastDate && (
+            <ScheduleRow
+              icon="wallet-outline"
+              label="EMD deadline"
+              value={formatDate(l.emdLastDate, true)}
+              note={emdCountdown === 'Ended' ? 'Closed' : emdCountdown}
+            />
+          )}
           {inspection && <ScheduleRow icon="eye-outline" label="Inspection" value={inspection} />}
           {l.lastConfirmedAt && (
             <ScheduleRow icon="refresh-outline" label="Last confirmed with the bank" value={formatDate(l.lastConfirmedAt)} />
           )}
         </Card>
 
-        {/* Location: the place, its district and state, the pincode, and a map link */}
+        {/* Location: the map, plus any district, state or pincode the address under the title leaves out */}
         <Card title="Location" icon="location-outline">
-          <Text style={styles.locationText}>{locationText ?? NOT_STATED}</Text>
-          {districtName && <DetailRow label="District" value={districtName} />}
-          {stateName && <DetailRow label="State" value={stateName} />}
-          {pincode && <DetailRow label="Pincode" value={pincode} />}
-          {!!l.locationLine && (
-            <TouchableOpacity style={styles.mapRow} onPress={openMap} activeOpacity={0.7} accessibilityRole="link">
-              <Ionicons name="navigate-outline" size={18} color={colors.primary} />
-              <Text style={styles.mapText}>Open in Maps</Text>
-              <Ionicons name="open-outline" size={16} color={colors.primary} />
-            </TouchableOpacity>
+          {!mapQuery && <Text style={styles.locationText}>{NOT_STATED}</Text>}
+          {!!mapQuery && (
+            // A live preview only: tapping opens Google Maps, so the map never takes over the page scroll.
+            <Pressable style={styles.mapPreview} onPress={openMap} accessibilityRole="link" accessibilityLabel="Open location in Maps">
+              <View pointerEvents="none" style={styles.flex}>
+                <WebView originWhitelist={['*']} source={{ html: mapEmbedHtml(mapQuery, mapZoom) }} style={styles.mapWeb} />
+              </View>
+            </Pressable>
           )}
+          {!!mapQuery && !l.coords && (
+            <Text style={styles.rowLabel}>
+              {cityOnly
+                ? 'Approximate area: we only have the city for this property.'
+                : 'Approximate: placed from the address, not an exact pin.'}
+            </Text>
+          )}
+          {districtName && !inAddress(districtName) && <DetailRow label="District" value={districtName} />}
+          {stateName && !inAddress(stateName) && <DetailRow label="State" value={stateName} />}
+          {pincode && !inAddress(pincode) && <DetailRow label="Pincode" value={pincode} />}
         </Card>
 
         {/* Property */}
@@ -282,11 +316,11 @@ export default function PropertyDetailScreen() {
           </Card>
         )}
 
-        {/* Bank and documents */}
-        <Card title="Bank and documents" icon="business-outline">
-          <DetailRow label="Bank" value={statedText(l.bankName) ?? NOT_STATED} />
-          <DetailRow label="Branch" value={statedText(l.branchName) ?? NOT_STATED} />
-          {source && <DetailRow label="Source" value={source} />}
+        {/* Bank and its sale notice. The heading names the bank row; an unstated branch is left out. */}
+        <Card title="Bank" icon="business-outline">
+          <Text style={[styles.rowValue, !bank && styles.muted]}>{bank ?? NOT_STATED}</Text>
+          {branch && <DetailRow label="Branch" value={branch} />}
+          {source && !repeatsText(source, bank) && <DetailRow label="Source" value={source} />}
           {l.noticePdfUrl && (
             <Pressable
               style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
@@ -332,82 +366,123 @@ export default function PropertyDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Action bar */}
-      <View
-        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}
-        onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
-      >
-        <View style={styles.barButtons}>
-          <View style={styles.barPrice}>
-            <Text style={styles.barLabel}>Reserve price</Text>
-            <Text style={styles.barPriceText} numberOfLines={1}>
-              {l.reservePrice != null ? formatINRCompact(l.reservePrice) : NOT_STATED}
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.btn, styles.btnGold]}
-            onPress={openAdvisor}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-          >
-            <Ionicons name="chatbubbles-outline" size={17} color={colors.onAccent} />
-            <Text style={styles.btnGoldText}>Talk to an advisor</Text>
-          </TouchableOpacity>
+      {/* Action bar: the same floating pill as the tab bar, in the same spot */}
+      <View style={[styles.bar, barFrame]}>
+        <View style={styles.barPrice}>
+          <Text style={styles.barLabel}>Reserve price</Text>
+          <Text style={styles.barPriceText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {l.reservePrice != null ? formatINRCompact(l.reservePrice) : NOT_STATED}
+          </Text>
         </View>
+        <TouchableOpacity style={styles.barBtn} onPress={openAdvisor} activeOpacity={0.85} accessibilityRole="button">
+          <Ionicons name="chatbubbles-outline" size={16} color={palettes.light.icon} keepColor />
+          <Text style={styles.barBtnText}>Talk to an advisor</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-function Gallery({ images, sample, badge, ended }: { images: string[]; sample: boolean; badge: string | null; ended: boolean }) {
-  const colors = useLegacyColors();
+/** Google only draws the embed inside an iframe (as the website does), so the WebView gets a page holding one. */
+function mapEmbedHtml(query: string, zoom: number) {
+  const src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&amp;z=${zoom}&amp;output=embed`;
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden}</style></head><body><iframe src="${src}" referrerpolicy="no-referrer-when-downgrade"></iframe></body></html>`;
+}
+
+function Gallery({ images, sample }: { images: string[]; sample: boolean }) {
   const styles = useLegacyStyles(makeStyles);
   const { width: windowWidth } = useWindowDimensions();
-  const [width, setWidth] = useState(windowWidth - H_PAD * 2);
+  const [width, setWidth] = useState(windowWidth);
   const [index, setIndex] = useState(0);
+  const [viewerAt, setViewerAt] = useState<number | null>(null);
+  const listRef = useRef<FlatList<string>>(null);
+  const thumbsRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [dragging, setDragging] = useState(false);
+  const reduceMotion = useReducedMotion();
+
+  // Auto-advance. It restarts after every page change, so a manual swipe also gets the full delay.
+  useEffect(() => {
+    if (images.length < 2 || viewerAt !== null || dragging || reduceMotion) return;
+    const timer = setTimeout(
+      () => listRef.current?.scrollToIndex({ index: (index + 1) % images.length, animated: true }),
+      AUTO_ADVANCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [index, images.length, viewerAt, dragging, reduceMotion]);
+
+  // Keep the current photo's thumbnail centred in the strip.
+  useEffect(() => {
+    const x = index * (THUMB_W + THUMB_GAP) - (windowWidth - THUMB_W) / 2;
+    thumbsRef.current?.scrollTo({ x: Math.max(0, x), animated: true });
+  }, [index, windowWidth]);
+
+  const goTo = (i: number, animated = true) => {
+    listRef.current?.scrollToIndex({ index: i, animated });
+    setIndex(i);
+  };
 
   return (
-    <View style={styles.hero} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {images.length > 0 ? (
-        <FlatList
-          data={images}
-          keyExtractor={(uri, i) => `${i}-${uri}`}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={32}
-          onScroll={(e) => setIndex(pageIndex(e.nativeEvent.contentOffset.x, width, images.length))}
-          getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-          renderItem={({ item, index: i }) => (
-            <Image
-              source={{ uri: item }}
-              style={{ width, height: HERO_HEIGHT }}
-              contentFit="cover"
-              transition={150}
-              recyclingKey={item}
-              accessibilityLabel={`Photo ${i + 1} of ${images.length}`}
-            />
-          )}
-        />
-      ) : (
-        <PlaceholderImage size="full" />
+    <View>
+      <View style={styles.hero} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {images.length > 0 ? (
+          <FlatList
+            ref={listRef}
+            data={images}
+            keyExtractor={(uri, i) => `${i}-${uri}`}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={32}
+            onScrollBeginDrag={() => setDragging(true)}
+            onScrollEndDrag={() => setDragging(false)}
+            onScroll={(e) => setIndex(pageIndex(e.nativeEvent.contentOffset.x, width, images.length))}
+            getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+            renderItem={({ item, index: i }) => (
+              // Tap a photo to see it full screen.
+              <Pressable onPress={() => setViewerAt(i)} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1} of ${images.length}, open full screen`}>
+                <Image
+                  source={{ uri: item }}
+                  style={{ width, height: HERO_HEIGHT }}
+                  contentFit="cover"
+                  transition={150}
+                  recyclingKey={item}
+                />
+              </Pressable>
+            )}
+          />
+        ) : (
+          <PlaceholderImage size="full" />
+        )}
+
+        {sample && <SamplePhotoTag />}
+      </View>
+
+      {/* Every photo as a thumbnail, like the website; tapping one shows it above. */}
+      {images.length > 1 && (
+        <ScrollView ref={thumbsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
+          {images.map((uri, i) => (
+            <Pressable
+              key={`${i}-${uri}`}
+              onPress={() => goTo(i)}
+              accessibilityRole="button"
+              accessibilityLabel={`Show photo ${i + 1}`}
+              accessibilityState={{ selected: i === index }}
+            >
+              <Image source={{ uri }} style={[styles.thumb, i === index && styles.thumbActive]} contentFit="cover" recyclingKey={`thumb-${uri}`} />
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
 
-      {badge && (
-        <View style={[styles.glassPill, styles.pillTopLeft]}>
-          <Ionicons name="time-outline" size={14} color={ended ? colors.textSecondary : colors.primary} />
-          <Text style={[styles.glassText, !ended && styles.glassTextActive]}>{badge}</Text>
-        </View>
-      )}
-      {/* Top-left holds the auction badge, so the tag sits bottom-left here. */}
-      {sample && <SamplePhotoTag style={{ top: undefined, bottom: 12 }} />}
-      {images.length > 1 && (
-        <View style={[styles.glassPill, styles.pillBottomRight]}>
-          <Ionicons name="images-outline" size={14} color={colors.textPrimary} />
-          <Text style={styles.glassText}>
-            {index + 1} / {images.length}
-          </Text>
-        </View>
+      {viewerAt !== null && (
+        <PhotoViewer
+          images={images}
+          index={viewerAt}
+          onClose={(page) => {
+            setViewerAt(null);
+            goTo(page, false);
+          }}
+        />
       )}
     </View>
   );
@@ -431,15 +506,10 @@ function Card({
   );
 }
 
+// A plain icon, no tile behind it.
 function IconBadge({ icon, tone = 'default' }: { icon: IconName; tone?: 'default' | 'warning' }) {
   const colors = useLegacyColors();
-  const styles = useLegacyStyles(makeStyles);
-  const warning = tone === 'warning';
-  return (
-    <View style={[styles.iconBadge, warning && styles.iconBadgeWarning]}>
-      <Ionicons name={icon} size={16} color={warning ? colors.warningText : colors.primary} />
-    </View>
-  );
+  return <Ionicons name={icon} size={20} color={tone === 'warning' ? colors.warningText : colors.primary} />;
 }
 
 function StatTile({ label, value }: { label: string; value: string }) {
@@ -447,23 +517,23 @@ function StatTile({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.tile}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={[styles.tileValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+      <Text style={styles.tileValue}>{value}</Text>
     </View>
   );
 }
 
-function ScheduleRow({ icon, label, value, note }: { icon: IconName; label: string; value: string; note?: string | null }) {
+function ScheduleRow({ icon, label, value, note, large }: {
+  icon: IconName; label?: string; value: string; note?: string | null; large?: boolean;
+}) {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
   const past = note === 'Ended' || note === 'Closed';
   return (
     <View style={styles.scheduleRow}>
-      <View style={styles.scheduleIcon}>
-        <Ionicons name={icon} size={16} color={colors.textSecondary} />
-      </View>
+      <Ionicons name={icon} size={20} color={colors.textSecondary} />
       <View style={styles.flex}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        <Text style={[styles.scheduleValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+        {label && <Text style={styles.rowLabel}>{label}</Text>}
+        <Text style={[styles.scheduleValue, large && styles.scheduleValueLarge, value === NOT_STATED && styles.muted]}>{value}</Text>
       </View>
       {note && <Text style={[styles.notePill, past && styles.notePillPast]}>{note}</Text>}
     </View>
@@ -575,28 +645,16 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   pressed: { opacity: 0.85 },
 
   // Gallery
+  // Edge to edge: no side margin or rounded corners on the main photo.
   hero: {
-    marginHorizontal: H_PAD,
-    borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: colors.surfaceHover,
     minHeight: HERO_HEIGHT,
     justifyContent: 'center',
   },
-  glassPill: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.glass,
-  },
-  pillTopLeft: { top: 12, left: 12 },
-  pillBottomRight: { bottom: 12, right: 12 },
-  glassText: { fontSize: 12, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-  glassTextActive: { color: colors.primary },
+  thumbs: { gap: THUMB_GAP, paddingHorizontal: H_PAD, paddingTop: 10 },
+  thumb: { width: THUMB_W, height: 54, borderRadius: 8, borderWidth: 2, borderColor: 'transparent' },
+  thumbActive: { borderColor: colors.primary },
 
   // Title block
   header: { paddingHorizontal: H_PAD, paddingTop: 16, paddingBottom: 4 },
@@ -648,20 +706,11 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   cardTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.textPrimary },
   cardTitleWarning: { color: colors.warningText },
   cardBody: { gap: 14 },
-  iconBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryLight,
-  },
-  iconBadgeWarning: { backgroundColor: colors.surface },
 
   // Price
   label: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary },
   priceRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: -8 },
-  price: { fontFamily: fonts.sansBold, fontSize: 30, color: colors.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
+  price: { fontFamily: fonts.sansBold, fontSize: 24, color: colors.textPrimary, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   dropPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -687,15 +736,9 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   rowLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.textSecondary, marginBottom: 3 },
   rowValue: { fontSize: 15, lineHeight: 21, color: colors.textPrimary, fontFamily: fonts.sans },
   scheduleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  scheduleIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surfaceSubtle,
-  },
   scheduleValue: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+  // The auction date is the one date buyers plan around, so it stands out from the others.
+  scheduleValueLarge: { fontSize: 19, fontFamily: fonts.sansBold },
   notePill: {
     fontSize: 12,
     fontFamily: fonts.sansSemi,
@@ -735,22 +778,29 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   // Action bar
   bar: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 12,
-    paddingHorizontal: H_PAD,
-    backgroundColor: colors.primary,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    height: FLOATING_BAR_HEIGHT,
+    borderRadius: FLOATING_BAR_RADIUS,
+    padding: FLOATING_BAR_INSET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.brandDeep,
   },
-  barButtons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  barPrice: { flex: 1, minWidth: 0 },
-  barLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onPrimary, opacity: 0.8 },
-  barPriceText: { fontSize: 20, fontFamily: fonts.sansBold, color: colors.onPrimary, fontVariant: ['tabular-nums'] },
+  barPrice: { flex: 1, minWidth: 0, paddingLeft: 15, paddingRight: 8 },
+  barLabel: { fontSize: 11, fontFamily: fonts.sansMedium, color: colors.navInactive },
+  barPriceText: { fontSize: 16, fontFamily: fonts.sansBold, color: colors.onBrandDeep, fontVariant: ['tabular-nums'] },
+  barBtn: {
+    height: '100%',
+    borderRadius: FLOATING_BAR_RADIUS - FLOATING_BAR_INSET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    backgroundColor: colors.accent,
+  },
+  barBtnText: { fontSize: 14, fontFamily: fonts.sansSemi, color: colors.onAccent },
   locationText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.sans, color: colors.textPrimary },
-  mapRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 4 },
-  mapText: { flex: 1, fontSize: 14, fontFamily: fonts.sansSemi, color: colors.primary },
+  mapPreview: { height: 200, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.surfaceHover },
+  mapWeb: { flex: 1, backgroundColor: 'transparent' },
   btn: {
     flex: 1,
     height: 52,
@@ -761,8 +811,6 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
   },
-  btnGold: { flex: 1.35, backgroundColor: colors.accent },
-  btnGoldText: { fontSize: 15, fontFamily: fonts.sansSemi, color: colors.onAccent },
   btnPrimary: { backgroundColor: colors.primary },
   btnPrimaryText: { fontSize: 16, fontFamily: fonts.sansSemi, color: colors.onPrimary },
 

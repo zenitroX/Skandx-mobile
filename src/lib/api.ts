@@ -8,7 +8,6 @@ import type {
   AuctionListResponse,
   CreateLeadBody,
   CreateLeadResponse,
-  DistrictCount,
   MyLead,
   StatsResponse,
 } from './types';
@@ -145,13 +144,6 @@ export const api = {
     return request<AuctionDetailResponse>(`/api/v1/auctions/${encodeURIComponent(idOrSlug)}`, { signal });
   },
 
-  async districts(signal?: AbortSignal): Promise<DistrictCount[]> {
-    const res = await request<any>('/api/v1/districts', { signal });
-    // Brief documents an array; accept a {data: [...]} envelope too.
-    const rows = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-    return rows as DistrictCount[];
-  },
-
   stats(signal?: AbortSignal) {
     return request<StatsResponse>('/api/v1/stats', { signal });
   },
@@ -163,5 +155,10 @@ export const api = {
   async myLeads(token: string, signal?: AbortSignal): Promise<MyLead[]> {
     const res = await request<{ status: string; leads: MyLead[] }>('/api/v1/me/leads', { token, signal });
     return res?.leads ?? [];
+  },
+
+  /** Deletes the signed-in customer's account and personal data. It cannot be undone. */
+  deleteAccount(token: string) {
+    return request<{ status: string }>('/api/v1/me', { method: 'DELETE', token });
   },
 };

@@ -1,11 +1,11 @@
 // Small tag over a stock picture, so buyers don't take it for a photo of the actual property.
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { fonts } from '@/lib/typography';
 
-export function SamplePhotoTag({ style }: { style?: StyleProp<ViewStyle> }) {
+export function SamplePhotoTag() {
   return (
-    <View style={[styles.tag, style]} pointerEvents="none">
+    <View style={styles.tag} pointerEvents="none">
       <Text style={styles.text}>Sample photo</Text>
     </View>
   );

@@ -13,21 +13,17 @@ export const queryKeys = {
   auctions: (filters: AuctionFilters) => ['auctions', filters] as const,
   auction: (key: string) => ['auction', key] as const,
   byIds: (ids: string[]) => ['auctions-by-ids', [...ids].sort()] as const,
-  districts: ['districts'] as const,
   stats: ['stats'] as const,
   siteSettings: ['site-settings'] as const,
   closingSoon: ['closing-soon'] as const,
   facets: ['facets'] as const,
   myLeads: (uid?: string) => ['my-leads', uid] as const,
   watchlist: (uid?: string) => ['watchlist', uid] as const,
-  recent: (uid?: string) => ['recently-viewed', uid] as const,
 };
 
-/** keepPrevious: show the last results while new filters load (live search and the price slider). */
-export function useAuctionList(filters: AuctionFilters, opts?: { keepPrevious?: boolean }) {
+export function useAuctionList(filters: AuctionFilters) {
   return useInfiniteQuery({
     queryKey: queryKeys.auctions(filters),
-    placeholderData: opts?.keepPrevious ? keepPreviousData : undefined,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) => api.listAuctions({ ...filters, page: pageParam, limit: PAGE_SIZE }, signal),
     getNextPageParam: (last, _all, lastPage) => {
@@ -82,14 +78,6 @@ export function useAuctionsByIds(ids: string[]) {
       const byId = new Map(mapped.map((l) => [l.id, l]));
       return ids.map((id) => byId.get(id)).filter((l): l is Listing => !!l);
     },
-  });
-}
-
-export function useDistricts() {
-  return useQuery({
-    queryKey: queryKeys.districts,
-    queryFn: ({ signal }) => api.districts(signal),
-    staleTime: 10 * 60_000,
   });
 }
 
@@ -194,24 +182,6 @@ export function useToggleSaved() {
       if (ctx?.prev) qc.setQueryData(queryKeys.watchlist(user?.id), ctx.prev);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.watchlist(user?.id) }),
-  });
-}
-
-export function useRecentlyViewedIds() {
-  const { user } = useAuth();
-  return useQuery({
-    queryKey: queryKeys.recent(user?.id),
-    enabled: !!user,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('recently_viewed')
-        .select('property_id, viewed_at')
-        .eq('user_id', user!.id)
-        .order('viewed_at', { ascending: false })
-        .limit(20);
-      if (error) throw error;
-      return (data ?? []).map((r) => String(r.property_id));
-    },
   });
 }
 

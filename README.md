@@ -2,19 +2,17 @@
 
 Buyer-facing React Native app for the [SKANDX](https://skandx.in) bank auction property marketplace.
 
-Built with **Expo SDK 58**, **React Native 0.88**, and **TypeScript**. Connects to the existing Python/FastAPI backend and Supabase Auth.
+Built with **Expo SDK 58**, **React Native 0.88**, and **TypeScript**. Connects to the existing Python backend and Supabase Auth.
 
 ---
 
 ## Features
 
-- **Browse auctions** — search, filter by district and property type, sort by price or deadline
-- **Property detail** — gallery, reserve price, EMD, bid increment, key dates with live countdown
-- **Compare** — side-by-side comparison of up to 3 properties
-- **Watchlist** — save properties and pick up where you left off (synced across devices)
-- **Advisor inquiry** — contact SKANDX for GENERAL or premium assistance (PAID types require the 5 % service-fee agreement)
-- **Auth** — email / password and Google sign-in (PKCE flow)
-- **Profile** — watchlist, recently viewed, and your submitted leads
+- **Browse auctions** — soonest auction first; search, and filter by district, budget, property type and bank
+- **Property page** — photos, reserve price, EMD, auction schedule, map (exact once staff set a pin), and the bank's sale notice inside the app
+- **Saved** — save properties, synced to your account
+- **Advisor requests** — ask the desk about a property (paid types require the 5 % service-fee agreement), follow each request's status, and follow up on WhatsApp or by phone
+- **Account** — email / password and Google sign-in, password reset, edit profile, delete account
 
 ---
 
@@ -37,15 +35,19 @@ Built with **Expo SDK 58**, **React Native 0.88**, and **TypeScript**. Connects 
 ```
 src/
 ├── app/                  # Expo Router screens
-│   ├── (tabs)/           # Home, Listings, Profile
-│   ├── property/[id].tsx # Property detail
-│   ├── compare.tsx       # Side-by-side compare
-│   ├── advisor/[id].tsx  # Inquiry / lead form
-│   └── auth/             # Sign-in, sign-up, forgot-password
-├── components/           # Shared UI (ListingCard, TypeBadge, …)
-├── hooks/                # TanStack Query hooks (queries.ts)
+│   ├── (tabs)/           # Home, Listings, Saved, Profile
+│   ├── property/[id].tsx # Property page
+│   ├── advisor/[id].tsx  # Advisor request form
+│   ├── requests.tsx      # My advisor requests
+│   ├── request/[id].tsx  # One request: status, documents, follow-up
+│   ├── edit-profile.tsx  # Edit profile
+│   ├── pdf.tsx           # Bank sale notice viewer
+│   └── auth/             # Sign-in, sign-up, password reset, Google callback
+├── components/           # Shared UI (ListingCard, TabHeader, …)
+├── hooks/                # TanStack Query and screen hooks
 ├── lib/                  # API client, Supabase client, formatters, types
-└── providers/            # AuthProvider, CompareProvider
+├── providers/            # AuthProvider
+└── theme/                # Light and dark themes
 ```
 
 ---
@@ -55,7 +57,6 @@ src/
 ### Prerequisites
 
 - Node.js 20+
-- Expo CLI (`npm i -g expo`)
 - iOS Simulator (macOS) or Android emulator
 
 ### Setup
@@ -87,7 +88,7 @@ npx expo run:android    # native Android build
 ### Tests
 
 ```bash
-npm test                # jest — 31 unit tests (format utilities, phone parser)
+npm test                # jest unit tests
 npm run typecheck       # tsc --noEmit
 npm run lint            # eslint
 ```
@@ -96,15 +97,16 @@ npm run lint            # eslint
 
 ## Environment Variables
 
-All variables are prefixed `EXPO_PUBLIC_` and are bundled at build time (no runtime secret injection).  
+`EXPO_PUBLIC_` variables are bundled into the app at build time (no runtime secret injection).  
 **Never add** `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_JWT_SECRET`, or any backend secret to this project.
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
-| `EXPO_PUBLIC_API_URL` | Yes | Python/FastAPI backend base URL |
+| `EXPO_PUBLIC_API_URL` | Yes | Python backend base URL |
 | `EXPO_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon key (safe to bundle) |
 | `EXPO_PUBLIC_WEB_URL` | No | Web app base URL for share links |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | No | Map preview on Edit profile in Android builds |
 
 ---
 
@@ -118,20 +120,20 @@ All variables are prefixed `EXPO_PUBLIC_` and are bundled at build time (no runt
 ## Important Notes
 
 - **Listings are API-only.** Supabase direct `SELECT` on `auction_properties` was revoked in migration 004. All listing reads go through `GET /api/v1/auctions`.
-- **Placeholder images.** When a property has no photos, the app shows a labelled "No photos available" notice. No stock images are substituted.
-- **5 % service-fee agreement.** The agreement text in `src/app/advisor/[id].tsx` is marked `v1.0-proposed` and requires legal sign-off before launch.
-- **Render cold starts.** The API client uses a 45 s timeout to handle Render free-tier spin-up latency.
+- **Photos.** A property with no photos says so. Stock pictures that come with the data are labelled "Sample photo".
+- **5 % service-fee agreement.** The text in `src/lib/agreement.ts` is marked `v1.0-proposed` and requires legal sign-off before launch.
+- **Render cold starts.** The API client uses a 45 s timeout and keeps retrying while the server wakes.
 
 ---
 
 ## Contributing
 
-Branch: `claude/project-thread-hct6rr` → PR to `main`.
+Branch: `rajkrish` → pull request to `main`.
 
 ```bash
-git checkout -b feat/your-feature
+git checkout rajkrish
 # make changes
-git push origin feat/your-feature
+git push origin rajkrish
 # open a PR on GitHub
 ```
 

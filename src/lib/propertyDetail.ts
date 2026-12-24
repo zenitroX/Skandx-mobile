@@ -1,5 +1,6 @@
 // Display helpers for the property detail screen. Plain functions so they run in Jest.
-// DESIGN.md section 8: say "Not stated" when the notice gives no value; never imply one.
+// DESIGN.md section 8: never imply a value the notice does not give. The price, auction date,
+// location and bank say "Not stated"; other missing values are left off the page.
 
 import { formatIndianNumber } from './format';
 import type { Listing } from './listing';
@@ -100,18 +101,25 @@ export function keyFacts(
   return facts;
 }
 
-/** Turns countdownLabel() output into the pill on the photo: "Auction in 8 days", "Auction ended". */
-export function auctionBadge(countdown: string | null | undefined): string | null {
-  if (!countdown) return null;
-  if (countdown === 'Ended') return 'Auction ended';
-  if (countdown === 'Less than an hour') return 'Auction within the hour';
-  return `Auction ${countdown[0].toLowerCase()}${countdown.slice(1)}`;
-}
-
 /** Which gallery page is showing, from the horizontal scroll offset. */
 export function pageIndex(offsetX: number, pageWidth: number, count: number): number {
   if (!(pageWidth > 0) || count <= 0) return 0;
   return Math.min(count - 1, Math.max(0, Math.round(offsetX / pageWidth)));
+}
+
+/** True when the address names nothing finer than the district and state, so a map can only guess. */
+export function onlyCityKnown(address: string, district: string | null, state: string | null): boolean {
+  const known = new Set([district, state].map((s) => s?.trim().toLowerCase()));
+  return address.split(',').every((part) => !part.trim() || known.has(part.trim().toLowerCase()));
+}
+
+// "765.70 Sq.Ft." on its own: a size and nothing else.
+const BARE_SQFT = /^([\d,]+(?:\.\d+)?)\s*(?:sq\.?\s*f(?:ee)?t|sft|square\s+f(?:ee)?t)\.?$/i;
+
+/** True when the area text is only the figure the "sq ft" chip already shows. */
+export function restatesArea(text: string | null, sqft: number | null | undefined): boolean {
+  const m = BARE_SQFT.exec(text?.trim() ?? '');
+  return !!m && sqft != null && Math.round(Number(m[1].replace(/,/g, ''))) === Math.round(sqft);
 }
 
 /** True when the description only repeats the area description, so it need not show twice. */

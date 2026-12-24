@@ -126,11 +126,6 @@ describe('api client', () => {
     mockFetch(429, { error: 'Rate limit exceeded. Please wait 60 seconds.' }, { 'Retry-After': '60' });
     await expect(api.createLead(body, 'tok')).rejects.toMatchObject({ status: 429, retryAfterSeconds: 60 });
   });
-
-  it('unwraps a {data: []} envelope for districts', async () => {
-    mockFetch(200, { data: [{ district: 'Chennai', count: 3 }] });
-    await expect(api.districts()).resolves.toEqual([{ district: 'Chennai', count: 3 }]);
-  });
 });
 
 describe('api.auctionsByIds', () => {
@@ -146,5 +141,21 @@ describe('api.auctionsByIds', () => {
 
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
     expect(res.data.map((r) => String(r.id))).toEqual(ids);
+  });
+});
+
+describe('deleteAccount', () => {
+  it('deletes only the account of the given session', async () => {
+    mockFetch(200, { status: 'success' });
+    await api.deleteAccount('tok');
+    const [url, init] = (globalThis.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe('https://api.test/api/v1/me');
+    expect(init.method).toBe('DELETE');
+    expect(init.headers.Authorization).toBe('Bearer tok');
+  });
+
+  it('throws when the server could not finish, so the app does not sign out', async () => {
+    mockFetch(502, { error: 'Bad Gateway', message: 'Please try again.' });
+    await expect(api.deleteAccount('tok')).rejects.toMatchObject({ status: 502, message: 'Please try again.' });
   });
 });

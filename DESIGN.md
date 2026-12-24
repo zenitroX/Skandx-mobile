@@ -39,8 +39,8 @@ This copy is the design source for the mobile app. Section 11 says how each rule
 | `--secondary` | `#EEF2F7` | Secondary buttons |
 | `--surface-hover` | `#EEF2F7` | Row and item hover |
 | `--foreground` / `--card-foreground` | `#1A263B` | Primary text |
-| `--muted-foreground` | `#52627A` | Secondary text (≥4.5:1 on every surface) |
-| `--text-secondary` | `#64748B` | Tertiary labels on white only |
+| `--muted-foreground` | `#334155` | Secondary text (≥4.5:1 on every surface) |
+| `--text-secondary` | `#475569` | Tertiary labels on white only |
 
 ### 2.3 Semantic status
 
@@ -58,7 +58,7 @@ This copy is the design source for the mobile app. Section 11 says how each rule
 The dark theme is a deep navy, not black. Brand colours are lightened so they keep contrast.
 
 - Background `#0B111E`, card `#111A2C`, card-subtle `#152036`, popover `#131E33`.
-- Text `#F1F5F9`; muted text `#94A3B8`.
+- Text `#F1F5F9`; muted text `#CBD5E1`.
 - Primary becomes `#5DB2EE` (hover `#78C1F2`), with `#0B111E` text on it.
 - Amber stays `#F0C811` for the CTA; amber text on dark is `#FAB95B`.
 - Verified text `#6EE7B7` on `rgba(16,185,129,0.14)`.

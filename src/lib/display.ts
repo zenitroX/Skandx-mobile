@@ -11,7 +11,7 @@ const DAY_MS = 86_400_000;
 const IST_OFFSET_MS = 5.5 * 3_600_000;
 
 /** Whole days since the epoch for the calendar date in India. */
-function istDay(d: Date): number {
+export function istDay(d: Date): number {
   return Math.floor((d.getTime() + IST_OFFSET_MS) / DAY_MS);
 }
 
@@ -29,30 +29,6 @@ export function auctionStatus(value: string | null | undefined, now: Date = new 
   if (days === 0) return { text: 'Today', tone: 'today' };
   const text = `In ${days} day${days === 1 ? '' : 's'}`;
   return { text, tone: days <= 7 ? 'soon' : 'later' };
-}
-
-/** "Good morning" / "Good afternoon" / "Good evening", by the time in India. */
-export function greeting(now: Date = new Date()): string {
-  const hour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-/** First word of the full name, else the part of the email before "@", else null. */
-export function firstName(fullName: string | null | undefined, email: string | null | undefined): string | null {
-  const name = fullName?.trim().split(/\s+/)[0];
-  if (name) return name;
-  const local = email?.split('@')[0]?.trim();
-  return local || null;
-}
-
-/** "Physical possession", "Symbolic possession", or "Possession as per notice". */
-export function possessionLine(type: string | null | undefined): string {
-  const t = type?.trim().toUpperCase();
-  if (t === 'PHYSICAL') return 'Physical possession';
-  if (t === 'SYMBOLIC') return 'Symbolic possession';
-  return 'Possession as per notice';
 }
 
 export interface BuyerProfile {

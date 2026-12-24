@@ -25,6 +25,21 @@ function parsePairs(part: string, into: Record<string, string>) {
   }
 }
 
+// Messages for the error codes Supabase and OAuth put in a redirect link. The link's own
+// error_description is never shown: anyone can open the app with any text in it.
+const LINK_ERRORS: Record<string, string> = {
+  access_denied: 'Sign-in was cancelled, or the link has expired.',
+  otp_expired: 'This link has expired. Ask for a new one.',
+  flow_state_expired: 'This link has expired. Ask for a new one.',
+  server_error: 'The sign-in service had a problem. Please try again.',
+  temporarily_unavailable: 'The sign-in service is busy. Please try again in a minute.',
+};
+
+/** A fixed message for an error code from a link, or `fallback` for a code it does not know. */
+export function linkErrorMessage(code: string | undefined, fallback: string): string {
+  return (code && LINK_ERRORS[code.trim().toLowerCase()]) || fallback;
+}
+
 export function parseAuthCallback(url: string): AuthCallbackParams {
   const hashAt = url.indexOf('#');
   const beforeHash = hashAt < 0 ? url : url.slice(0, hashAt);

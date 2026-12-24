@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthField } from '@/components/AuthField';
+import { useCloseWhenSignedIn } from '@/hooks/useCloseWhenSignedIn';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
 import { parsePhone } from '@/lib/phone';
@@ -22,6 +23,7 @@ export default function SignUpScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  useCloseWhenSignedIn();
 
   async function handleSignUp() {
     setError(null);
@@ -33,11 +35,8 @@ export default function SignUpScreen() {
     setLoading(true);
     try {
       const hasSession = await signUp({ email: email.trim(), password, fullName: name.trim(), phone: phone.trim() || undefined });
-      if (hasSession) {
-        router.replace('/(tabs)/');
-      } else {
-        setSuccess(true);
-      }
+      // With a session the screen closes itself; without one the email must be confirmed first.
+      if (!hasSession) setSuccess(true);
     } catch (e: any) {
       setError(e.message ?? 'Registration failed.');
     } finally {

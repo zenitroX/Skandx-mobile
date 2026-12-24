@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthField } from '@/components/AuthField';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { linkErrorMessage } from '@/lib/authCallback';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '@/lib/password';
 import { supabase } from '@/lib/supabase';
 import { fonts } from '@/lib/typography';
@@ -43,9 +44,12 @@ function messageOf(e: unknown, fallback: string): string {
 export default function ResetPasswordScreen() {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
-  const params = useLocalSearchParams<{ code?: Param; error?: Param; error_description?: Param }>();
+  const params = useLocalSearchParams<{ code?: Param; error?: Param; error_code?: Param; error_description?: Param }>();
   const code = Array.isArray(params.code) ? params.code[0] : params.code;
-  const paramError = firstParam(params.error_description) ?? firstParam(params.error);
+  const errorCode = firstParam(params.error_code) ?? firstParam(params.error);
+  const paramError = errorCode || firstParam(params.error_description)
+    ? linkErrorMessage(errorCode, 'This reset link is invalid or has expired.')
+    : undefined;
 
   const [exchangeError, setExchangeError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);

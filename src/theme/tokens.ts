@@ -21,7 +21,9 @@ export interface ThemeColors {
   textMuted: string;
   /** Tertiary labels and placeholders. */
   textFaint: string;
-  /** The single UI accent: actions, active tab, liked heart, focus. */
+  /** Icons: pure black, or white on dark. */
+  icon: string;
+  /** The single UI accent: actions, active tab, focus. */
   accent: string;
   /** Tint behind selected items. */
   accentSoft: string;
@@ -61,8 +63,9 @@ export const palettes: Record<ThemeName, ThemeColors> = {
     glass: 'rgba(255,255,255,0.72)',
     border: '#E2E8F0',
     text: '#1A263B',
-    textMuted: '#52627A',
-    textFaint: '#64748B',
+    textMuted: '#334155',
+    textFaint: '#475569',
+    icon: '#000000',
     accent: BRAND_PRIMARY,
     accentSoft: '#EBF4FB',
     onAccent: '#FFFFFF',
@@ -78,14 +81,16 @@ export const palettes: Record<ThemeName, ThemeColors> = {
     skeletonHighlight: '#F7F9FC',
   },
   dark: {
-    background: INTRO_BACKGROUND,
-    surface: '#111A2C',
-    surfaceSunken: '#152036',
-    glass: 'rgba(17,26,44,0.72)',
-    border: '#1E2B45',
+    // Neutral dark grey; cards and panels sit a step lighter so they read as raised.
+    background: '#1F1F1F',
+    surface: '#2A2A2A',
+    surfaceSunken: '#262626',
+    glass: 'rgba(31,31,31,0.72)',
+    border: '#383838',
     text: '#F1F5F9',
-    textMuted: '#94A3B8',
-    textFaint: '#8494AC',
+    textMuted: '#CBD5E1',
+    textFaint: '#AEBACB',
+    icon: '#FFFFFF',
     // The brand navy is lightened on dark so it keeps contrast (DESIGN.md 2.4).
     accent: '#5DB2EE',
     accentSoft: '#16304A',
@@ -98,8 +103,8 @@ export const palettes: Record<ThemeName, ThemeColors> = {
     success: '#6EE7B7',
     warningText: '#FAB95B',
     warningSoft: '#2A2112',
-    skeleton: '#152036',
-    skeletonHighlight: '#1E2B45',
+    skeleton: '#2A2A2A',
+    skeletonHighlight: '#383838',
   },
 };
 

@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -7,6 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthField } from '@/components/AuthField';
+import { useCloseWhenSignedIn } from '@/hooks/useCloseWhenSignedIn';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
@@ -20,12 +21,13 @@ export default function SignInScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useCloseWhenSignedIn();
+
   async function handleSignIn() {
     setError(null);
     setLoading(true);
     try {
       await signIn(email, password);
-      router.replace('/(tabs)/');
     } catch (e: any) {
       setError(e.message ?? 'Sign-in failed. Check your email and password.');
     } finally {
@@ -37,8 +39,7 @@ export default function SignInScreen() {
     setError(null);
     setLoading(true);
     try {
-      const ok = await signInWithGoogle();
-      if (ok) router.replace('/(tabs)/');
+      await signInWithGoogle();
     } catch (e: any) {
       setError(e.message ?? 'Google sign-in failed.');
     } finally {

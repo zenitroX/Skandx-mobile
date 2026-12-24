@@ -1,19 +1,19 @@
-// Home screen: a compact top bar, search, type shortcuts, and the listings
-// (soonest auction first) as one card under another. Pull down to refresh.
+// Home screen: a pinned top bar whose search bar folds into an icon beside the profile button as
+// you scroll, then type shortcuts and the listings (soonest auction first). Pull down to refresh.
 // (The website-style home page layout is saved in docs/website-layout-reference/.)
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
-  ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FeaturedCard } from '@/components/FeaturedCard';
+import { ListingCard } from '@/components/ListingCard';
 import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
-import { StatusBarScrim } from '@/components/StatusBarScrim';
+import { FoldingHeader, HEADER, useFoldingHeader } from '@/components/TabHeader';
 import { useClosingSoon, useSiteSettings } from '@/hooks/queries';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { missingConfig } from '@/lib/config';
@@ -28,7 +28,7 @@ const TYPE_CHIPS: { bucket: TypeBucket; label: string; icon: keyof typeof Ionico
   { bucket: 'industrial', label: 'Industrial', icon: 'construct-outline' },
 ];
 
-const SIDE = 16;
+const SIDE = HEADER.side;
 
 const openListings = (params?: Record<string, string>) =>
   router.push(params ? { pathname: '/(tabs)/listings', params } : '/(tabs)/listings');
@@ -44,6 +44,7 @@ export default function HomeScreen() {
   const closingSoon = useClosingSoon();
   const settings = useSiteSettings();
   const [refreshing, setRefreshing] = useState(false);
+  const header = useFoldingHeader();
 
   const listings = closingSoon.data?.listings ?? [];
 
@@ -58,14 +59,14 @@ export default function HomeScreen() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingTop: insets.top + 8 }}
+        contentContainerStyle={{ paddingTop: header.expanded }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={colors.primary}
             colors={[colors.primary]}
-            progressViewOffset={insets.top}
+            progressViewOffset={header.expanded}
           />
         }
       >
@@ -77,35 +78,6 @@ export default function HomeScreen() {
             </Text>
           </View>
         )}
-
-        {/* Top bar */}
-        <View style={styles.topBar}>
-          <View>
-            <Text style={styles.logo} accessibilityRole="header">
-              skand<Text style={styles.logoX}>X</Text>
-            </Text>
-            <Text style={styles.tagline}>Verified bank auction properties</Text>
-          </View>
-          <Pressable
-            style={styles.avatar}
-            onPress={() => router.push('/(tabs)/profile')}
-            accessibilityRole="button"
-            accessibilityLabel="Profile"
-          >
-            <Ionicons name="person-outline" size={20} color={colors.primary} />
-          </Pressable>
-        </View>
-
-        {/* Search + filters */}
-        <View style={styles.searchRow}>
-          <Pressable style={styles.search} onPress={() => openListings()} accessibilityRole="search">
-            <Ionicons name="search-outline" size={18} color={colors.textTertiary} />
-            <Text style={styles.searchText}>Search city, district or bank</Text>
-          </Pressable>
-          <Pressable style={styles.filterBtn} onPress={openFilters} accessibilityRole="button" accessibilityLabel="Filters">
-            <Ionicons name="options-outline" size={20} color={colors.primary} />
-          </Pressable>
-        </View>
 
         {/* Type shortcuts */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -129,7 +101,7 @@ export default function HomeScreen() {
           <View style={styles.list}>
             {listings.map((item) => (
               <Reveal key={item.id} scrollY={scrollY}>
-                <FeaturedCard
+                <ListingCard
                   listing={item}
                   onPress={() => router.push({ pathname: '/property/[id]', params: { id: item.routeKey } })}
                 />
@@ -139,7 +111,9 @@ export default function HomeScreen() {
         ) : closingSoon.isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.loading} />
         ) : (
-          <Text style={styles.empty}>No listings yet. Check back soon.</Text>
+          <Text style={styles.empty}>
+            {closingSoon.isError ? "Couldn't load listings. Pull down to try again." : 'No listings yet. Check back soon.'}
+          </Text>
         )}
 
         {/* Statutory notice (DESIGN.md section 8) */}
@@ -151,7 +125,17 @@ export default function HomeScreen() {
         {/* Room for the floating tab bar */}
         <View style={{ height: insets.bottom + 96 }} />
       </Animated.ScrollView>
-      <StatusBarScrim />
+
+      <FoldingHeader
+        layout={header}
+        scrollY={scrollY}
+        title={<>skand<Text style={styles.logoX}>X</Text></>}
+        titleStyle={styles.logo}
+        onSearchPress={() => openListings()}
+        onFilterPress={openFilters}
+      >
+        <Text style={styles.searchText} numberOfLines={1}>Search city, district or bank</Text>
+      </FoldingHeader>
     </View>
   );
 }
@@ -162,34 +146,18 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   configWarnTitle: { fontSize: 13, fontFamily: fonts.sansSemi, color: colors.error },
   configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
 
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SIDE },
-  logo: { fontFamily: fonts.serif, fontSize: 28, color: colors.wordmark, letterSpacing: -0.5 },
+  logo: { color: colors.wordmark },
   logoX: { color: colors.accent },
-  tagline: { fontSize: 12, fontFamily: fonts.sans, color: colors.textSecondary, marginTop: 1 },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  searchText: { flexShrink: 1, fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
 
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: SIDE, marginTop: 16 },
-  search: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-  },
-  searchText: { fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
-  filterBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-
-  chips: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 2, gap: 8 },
+  chips: { paddingHorizontal: SIDE, paddingTop: HEADER.chipsTop, paddingBottom: 2, gap: 8 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 38,
+    height: HEADER.chip,
     paddingHorizontal: 14,
-    borderRadius: 19,
+    borderRadius: HEADER.chip / 2,
     backgroundColor: colors.surface,
   },
   chipText: { fontSize: 13, fontFamily: fonts.sansMedium, color: colors.textPrimary },

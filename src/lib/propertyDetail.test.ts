@@ -1,23 +1,7 @@
-import { countdownLabel } from './format';
 import {
-  auctionBadge, keyFacts, pageIndex, possessionLabel, repeatsText, sentenceCase, statedText, verificationChecks,
+  keyFacts, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, sentenceCase, statedText,
+  verificationChecks,
 } from './propertyDetail';
-
-describe('auctionBadge', () => {
-  const now = new Date('2026-12-10T06:00:00Z');
-  const at = (iso: string) => auctionBadge(countdownLabel(iso, now));
-  it('reads naturally for each countdown', () => {
-    expect(at('2026-12-18T11:00:00Z')).toBe('Auction in 8 days');
-    expect(at('2026-12-11T08:00:00Z')).toBe('Auction tomorrow');
-    expect(at('2026-12-10T11:00:00Z')).toBe('Auction in 5 h');
-    expect(at('2026-12-10T06:30:00Z')).toBe('Auction within the hour');
-    expect(at('2026-12-09T06:00:00Z')).toBe('Auction ended');
-  });
-  it('returns null without a date', () => {
-    expect(auctionBadge(null)).toBeNull();
-    expect(auctionBadge(countdownLabel(null, now))).toBeNull();
-  });
-});
 
 describe('statedText', () => {
   it('keeps real text, trimmed', () => { expect(statedText('  Anna Nagar ')).toBe('Anna Nagar'); });
@@ -128,5 +112,29 @@ describe('repeatsText', () => {
     expect(repeatsText('2 acres', '3 acres')).toBe(false);
     expect(repeatsText('', '')).toBe(false);
     expect(repeatsText(null, null)).toBe(false);
+  });
+});
+
+describe('onlyCityKnown', () => {
+  it('is true when the address only names the district and state', () => {
+    expect(onlyCityKnown('Chennai, Tamil Nadu', 'Chennai', 'Tamil Nadu')).toBe(true);
+    expect(onlyCityKnown('', null, null)).toBe(true);
+  });
+  it('is false once the address names something finer', () => {
+    expect(onlyCityKnown('No.74 Thuvarasi Village, Chennai, Tamil Nadu', 'Chennai', 'Tamil Nadu')).toBe(false);
+    expect(onlyCityKnown('Anna Nagar', null, null)).toBe(false);
+  });
+});
+
+describe('restatesArea', () => {
+  it.each(['765.70 sq ft', '765.7 Sq.Ft.', '766 SFT', '765.70 square feet'])('is true for the bare figure %p', (text) => {
+    expect(restatesArea(text, 765.7)).toBe(true);
+  });
+  it('is false when the text adds anything, or the figure differs', () => {
+    expect(restatesArea('765.70 sq ft carpet area', 765.7)).toBe(false);
+    expect(restatesArea('900 sq ft', 765.7)).toBe(false);
+    expect(restatesArea('2 acres of land', 87120)).toBe(false);
+    expect(restatesArea('765.70 sq ft', null)).toBe(false);
+    expect(restatesArea(null, 765.7)).toBe(false);
   });
 });

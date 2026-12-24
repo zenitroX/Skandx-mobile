@@ -47,6 +47,9 @@ export interface ApiListing {
   district?: string | null;
   state?: string | null;
   pincode?: string | null;
+  /** Map pin set by staff while verifying; the API sends it only when valid. */
+  latitude?: number | null;
+  longitude?: number | null;
   reserve_price_inr?: number | string | null;
   previous_reserve_price_inr?: number | string | null;
   price_drop_percentage?: number | string | null;
@@ -94,11 +97,6 @@ export interface AuctionDetailResponse {
   status: string;
   source?: DataSource;
   data: ApiListing;
-}
-
-export interface DistrictCount {
-  district: string;
-  count: number;
 }
 
 export interface Stats {

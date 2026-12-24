@@ -1,5 +1,5 @@
 // First-run welcome: three swipeable slides with Skip and a round next button.
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@/components/Ionicons';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
@@ -105,7 +105,7 @@ export default function WelcomeScreen() {
           accessibilityLabel={isLast ? 'Get started' : 'Next'}
           activeOpacity={0.85}
         >
-          <Ionicons name={isLast ? 'checkmark' : 'arrow-forward'} size={24} color={colors.onPrimary} />
+          <Ionicons name={isLast ? 'checkmark' : 'arrow-forward'} size={24} color={colors.onPrimary} keepColor />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
