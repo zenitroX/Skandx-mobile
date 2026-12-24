@@ -17,7 +17,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadOnboarded, useOnboarded } from '@/lib/onboarding';
 import { retryDelay, shouldRetry } from '@/lib/retry';
 import { AuthProvider } from '@/providers/AuthProvider';
-import { CompareProvider } from '@/providers/CompareProvider';
 import { ThemeProvider, useTheme } from '@/theme';
 import { palettes } from '@/theme/tokens';
 
@@ -86,10 +85,8 @@ export default function RootLayout() {
         <ThemeProvider>
           <QueryClientProvider client={queryClient}>
             <AuthProvider>
-              <CompareProvider>
-                <RootStack />
-                <LaunchSequence onboarded={onboarded} />
-              </CompareProvider>
+              <RootStack />
+              <LaunchSequence onboarded={onboarded} />
             </AuthProvider>
           </QueryClientProvider>
         </ThemeProvider>
