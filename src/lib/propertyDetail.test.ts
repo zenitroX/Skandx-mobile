@@ -1,5 +1,6 @@
 import {
-  keyFacts, pageIndex, possessionLabel, repeatsText, sentenceCase, statedText, verificationChecks,
+  keyFacts, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, sentenceCase, statedText,
+  verificationChecks,
 } from './propertyDetail';
 
 describe('statedText', () => {
@@ -111,5 +112,29 @@ describe('repeatsText', () => {
     expect(repeatsText('2 acres', '3 acres')).toBe(false);
     expect(repeatsText('', '')).toBe(false);
     expect(repeatsText(null, null)).toBe(false);
+  });
+});
+
+describe('onlyCityKnown', () => {
+  it('is true when the address only names the district and state', () => {
+    expect(onlyCityKnown('Chennai, Tamil Nadu', 'Chennai', 'Tamil Nadu')).toBe(true);
+    expect(onlyCityKnown('', null, null)).toBe(true);
+  });
+  it('is false once the address names something finer', () => {
+    expect(onlyCityKnown('No.74 Thuvarasi Village, Chennai, Tamil Nadu', 'Chennai', 'Tamil Nadu')).toBe(false);
+    expect(onlyCityKnown('Anna Nagar', null, null)).toBe(false);
+  });
+});
+
+describe('restatesArea', () => {
+  it.each(['765.70 sq ft', '765.7 Sq.Ft.', '766 SFT', '765.70 square feet'])('is true for the bare figure %p', (text) => {
+    expect(restatesArea(text, 765.7)).toBe(true);
+  });
+  it('is false when the text adds anything, or the figure differs', () => {
+    expect(restatesArea('765.70 sq ft carpet area', 765.7)).toBe(false);
+    expect(restatesArea('900 sq ft', 765.7)).toBe(false);
+    expect(restatesArea('2 acres of land', 87120)).toBe(false);
+    expect(restatesArea('765.70 sq ft', null)).toBe(false);
+    expect(restatesArea(null, 765.7)).toBe(false);
   });
 });

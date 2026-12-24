@@ -26,7 +26,7 @@ import { config } from '@/lib/config';
 import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
 import type { Listing } from '@/lib/listing';
 import {
-  keyFacts, NOT_STATED, pageIndex, possessionLabel, repeatsText, statedText,
+  keyFacts, NOT_STATED, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, statedText,
   verificationChecks, type KeyFactKind, type VerificationCheck,
 } from '@/lib/propertyDetail';
 import { FLOATING_BAR_HEIGHT, FLOATING_BAR_INSET, FLOATING_BAR_RADIUS, floatingBarFrame } from '@/lib/floatingBar';
@@ -129,7 +129,9 @@ export default function PropertyDetailScreen() {
       ? l.previousReservePrice
       : null;
 
-  const areaDescription = statedText(l.areaDescription);
+  // The area text is often just the figure the chip above shows; then it is not shown again.
+  const areaText = statedText(l.areaDescription);
+  const areaDescription = restatesArea(areaText, l.areaSqft) ? null : areaText;
   const patta = statedText(l.pattaOrDoorNo);
   const pincode = statedText(l.pincode);
   const locationText = statedText(l.locationLine);
@@ -140,13 +142,17 @@ export default function PropertyDetailScreen() {
     ? `${l.coords.latitude},${l.coords.longitude}`
     : [locationText, pincode && !locationText?.includes(pincode) ? pincode : null].filter(Boolean).join(', ');
   const stateName = statedText(l.state);
+  // Zoom to match what is known: a pin, an address, or only the city.
+  const cityOnly = !l.coords && !pincode && onlyCityKnown(l.locationLine, districtName, stateName);
+  const mapZoom = l.coords ? 16 : cityOnly ? 11 : 14;
   // District, state and pincode get their own rows only when the address line does not already say them.
   const inAddress = (s: string | null) => !!s && !!locationText?.toLowerCase().includes(s.toLowerCase());
   const inspection = statedText(l.inspectionInfo);
   const description = statedText(l.description);
   const bank = statedText(l.bankName);
   const source = statedText(l.sourcePortal);
-  const showDescription = !!description && !repeatsText(description, areaDescription);
+  const showDescription = !!description && !repeatsText(description, areaText) && !restatesArea(description, l.areaSqft);
+  const branch = statedText(l.branchName);
   const boundaries = (['north', 'east', 'south', 'west'] as const).map((dir) => ({
     dir,
     value: statedText(l.boundaries?.[dir] ?? null),
@@ -229,27 +235,30 @@ export default function PropertyDetailScreen() {
             )}
           </View>
           {previousPrice != null && <Text style={styles.was}>Previously {formatINR(previousPrice)}</Text>}
-          <View style={styles.tiles}>
-            <StatTile label="EMD" value={money(l.emdAmount)} />
-            <StatTile label="Bid increment" value={money(l.bidIncrement)} />
-          </View>
+          {(l.emdAmount != null || l.bidIncrement != null) && (
+            <View style={styles.tiles}>
+              {l.emdAmount != null && <StatTile label="EMD" value={money(l.emdAmount)} />}
+              {l.bidIncrement != null && <StatTile label="Bid increment" value={money(l.bidIncrement)} />}
+            </View>
+          )}
         </Card>
 
-        {/* Schedule */}
+        {/* Schedule: the heading names the auction date, so that row has no label of its own */}
         <Card title="Auction schedule" icon="calendar-outline">
           <ScheduleRow
             icon="hammer-outline"
-            label="Auction"
             value={l.auctionDate ? formatDate(l.auctionDate, true) : NOT_STATED}
             note={countdown}
             large
           />
-          <ScheduleRow
-            icon="wallet-outline"
-            label="EMD deadline"
-            value={l.emdLastDate ? formatDate(l.emdLastDate, true) : NOT_STATED}
-            note={emdCountdown === 'Ended' ? 'Closed' : emdCountdown}
-          />
+          {l.emdLastDate && (
+            <ScheduleRow
+              icon="wallet-outline"
+              label="EMD deadline"
+              value={formatDate(l.emdLastDate, true)}
+              note={emdCountdown === 'Ended' ? 'Closed' : emdCountdown}
+            />
+          )}
           {inspection && <ScheduleRow icon="eye-outline" label="Inspection" value={inspection} />}
           {l.lastConfirmedAt && (
             <ScheduleRow icon="refresh-outline" label="Last confirmed with the bank" value={formatDate(l.lastConfirmedAt)} />
@@ -263,9 +272,16 @@ export default function PropertyDetailScreen() {
             // A live preview only: tapping opens Google Maps, so the map never takes over the page scroll.
             <Pressable style={styles.mapPreview} onPress={openMap} accessibilityRole="link" accessibilityLabel="Open location in Maps">
               <View pointerEvents="none" style={styles.flex}>
-                <WebView originWhitelist={['*']} source={{ html: mapEmbedHtml(mapQuery) }} style={styles.mapWeb} />
+                <WebView originWhitelist={['*']} source={{ html: mapEmbedHtml(mapQuery, mapZoom) }} style={styles.mapWeb} />
               </View>
             </Pressable>
+          )}
+          {!!mapQuery && !l.coords && (
+            <Text style={styles.rowLabel}>
+              {cityOnly
+                ? 'Approximate area: we only have the city for this property.'
+                : 'Approximate: placed from the address, not an exact pin.'}
+            </Text>
           )}
           {districtName && !inAddress(districtName) && <DetailRow label="District" value={districtName} />}
           {stateName && !inAddress(stateName) && <DetailRow label="State" value={stateName} />}
@@ -300,10 +316,10 @@ export default function PropertyDetailScreen() {
           </Card>
         )}
 
-        {/* Bank and documents */}
-        <Card title="Bank and documents" icon="business-outline">
-          <DetailRow label="Bank" value={bank ?? NOT_STATED} />
-          <DetailRow label="Branch" value={statedText(l.branchName) ?? NOT_STATED} />
+        {/* Bank and its sale notice. The heading names the bank row; an unstated branch is left out. */}
+        <Card title="Bank" icon="business-outline">
+          <Text style={[styles.rowValue, !bank && styles.muted]}>{bank ?? NOT_STATED}</Text>
+          {branch && <DetailRow label="Branch" value={branch} />}
           {source && !repeatsText(source, bank) && <DetailRow label="Source" value={source} />}
           {l.noticePdfUrl && (
             <Pressable
@@ -368,8 +384,8 @@ export default function PropertyDetailScreen() {
 }
 
 /** Google only draws the embed inside an iframe (as the website does), so the WebView gets a page holding one. */
-function mapEmbedHtml(query: string) {
-  const src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&amp;z=13&amp;output=embed`;
+function mapEmbedHtml(query: string, zoom: number) {
+  const src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&amp;z=${zoom}&amp;output=embed`;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden}</style></head><body><iframe src="${src}" referrerpolicy="no-referrer-when-downgrade"></iframe></body></html>`;
 }
 
@@ -501,13 +517,13 @@ function StatTile({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.tile}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={[styles.tileValue, value === NOT_STATED && styles.muted]}>{value}</Text>
+      <Text style={styles.tileValue}>{value}</Text>
     </View>
   );
 }
 
 function ScheduleRow({ icon, label, value, note, large }: {
-  icon: IconName; label: string; value: string; note?: string | null; large?: boolean;
+  icon: IconName; label?: string; value: string; note?: string | null; large?: boolean;
 }) {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
@@ -516,7 +532,7 @@ function ScheduleRow({ icon, label, value, note, large }: {
     <View style={styles.scheduleRow}>
       <Ionicons name={icon} size={20} color={colors.textSecondary} />
       <View style={styles.flex}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        {label && <Text style={styles.rowLabel}>{label}</Text>}
         <Text style={[styles.scheduleValue, large && styles.scheduleValueLarge, value === NOT_STATED && styles.muted]}>{value}</Text>
       </View>
       {note && <Text style={[styles.notePill, past && styles.notePillPast]}>{note}</Text>}
