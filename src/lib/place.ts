@@ -36,7 +36,7 @@ export function locationFailureMessage(failure: LocationFailure): string {
     case 'denied':
       return 'Location permission was not given. You can type your city instead.';
     case 'blocked':
-      return 'Location permission is off for SKANDX. Turn it on in Settings, or type your city.';
+      return 'Location permission is off for Skandaxis. Turn it on in Settings, or type your city.';
     case 'no-place':
       return "Couldn't find a city for your location. Type it instead.";
     default:

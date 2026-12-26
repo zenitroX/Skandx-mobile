@@ -1,7 +1,8 @@
 // Business data shared with the website: advisory desk contact details and bidding portals.
 // The source of truth is the Supabase `site_settings` table (rows of { key, value }), the same
 // one the website reads. DEFAULT_SITE_SETTINGS mirrors the website's built-in defaults and is
-// used until Supabase answers, or if it can't be reached.
+// used until Supabase answers, or if it can't be reached. Phone numbers are the exception: none
+// is built into the app, so the Call and WhatsApp buttons show only what Supabase holds.
 
 export interface ContactSettings {
   hotline_display: string;
@@ -22,10 +23,10 @@ export interface SiteSettings {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   contact: {
-    hotline_display: '1800 - 202 - SKANDX',
-    hotline_tel: '18002027526',
-    whatsapp_number: '919176011223',
-    whatsapp_message: 'Hello SKANDX Advisory Desk, I would like assistance with an auction listing.',
+    hotline_display: '',
+    hotline_tel: '',
+    whatsapp_number: '',
+    whatsapp_message: 'Hello Skandaxis Advisory Desk, I would like assistance with an auction listing.',
     support_email: 'auctions@skandx.in',
     office_address: '7th Floor, Tidel Park, Rajiv Gandhi Salai, Taramani, Chennai – 600113, Tamil Nadu',
   },
@@ -70,7 +71,7 @@ export function mergeSiteSettings(rows: unknown): SiteSettings {
   return out;
 }
 
-/** "tel:18002027526", or null when no number is set. */
+/** A `tel:` link for the hotline, or null when no number is set. */
 export function telHref(contact: Pick<ContactSettings, 'hotline_tel'>): string | null {
   const digits = String(contact.hotline_tel ?? '').replace(/[^\d+]/g, '');
   return digits ? `tel:${digits}` : null;

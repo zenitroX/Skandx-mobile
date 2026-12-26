@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import Constants from 'expo-constants';
 import { useSiteSettings, useStats } from '@/hooks/queries';
 import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { config } from '@/lib/config';
 import { formatINRCompact, formatIndianNumber } from '@/lib/format';
 import { fonts } from '@/lib/typography';
 
@@ -51,7 +52,7 @@ function StatCards() {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>SKANDX in numbers</Text>
+      <Text style={styles.sectionTitle}>Skandaxis in numbers</Text>
       <View style={styles.statStack}>
         {tiles.map((tile) => (
           <View key={tile.label} style={styles.statCard}>
@@ -70,24 +71,24 @@ export default function AboutScreen() {
   const { support_email: email } = useSiteSettings().contact;
   return (
     <>
-      <Stack.Screen options={{ title: 'About SKANDX' }} />
+      <Stack.Screen options={{ title: 'About Skandaxis' }} />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         {/* Logo / hero */}
         <View style={styles.hero}>
-          <Text style={styles.logoText}>SKANDX</Text>
+          <Text style={styles.logoText}>Skandaxis</Text>
           <Text style={styles.tagline}>India&apos;s bank auction property marketplace</Text>
           <Text style={styles.version}>Version {APP_VERSION}</Text>
         </View>
 
         <StatCards />
 
-        <Section title="What is SKANDX?">
+        <Section title="What is Skandaxis?">
           <Text style={styles.body}>
-            SKANDX helps buyers find and evaluate bank auction properties, from residential flats and
+            Skandaxis helps buyers find and evaluate bank auction properties, from residential flats and
             independent houses to commercial spaces, plots and industrial assets.{'\n\n'}
             Listings are taken from public bank auction notices and set out so you can compare
             properties side by side and reach out to an advisor.{'\n\n'}
-            SKANDX does not conduct auctions or accept bids; bids go through the bank&apos;s official
+            Skandaxis does not conduct auctions or accept bids; bids go through the bank&apos;s official
             portals.
           </Text>
         </Section>
@@ -95,25 +96,23 @@ export default function AboutScreen() {
         <Section title="App info">
           <Row label="Version" value={APP_VERSION} />
           <Row label="Platform" value={Platform.OS === 'ios' ? 'iOS' : 'Android'} />
-          <Row label="Website" value="skandx.in" url="https://skandx.in" />
+          <Row label="Website" value={config.webUrl.replace(/^https?:\/\//, '')} url={config.webUrl} />
         </Section>
 
         <Section title="Contact & support">
           <Row label="Email" value={email} url={`mailto:${email}`} />
-          <Row label="Website" value="skandx.in/contact" url="https://skandx.in/contact" />
         </Section>
 
         <Section title="Legal">
-          <Row label="Privacy Policy" value="View →" url="https://skandx.in/privacy" />
-          <Row label="Terms of Service" value="View →" url="https://skandx.in/terms" />
+          <Row label="Privacy Policy" value="View →" url={`${config.webUrl}/privacy`} />
           <Text style={[styles.body, { marginTop: 12 }]}>
-            Property listings are sourced from public bank notices. SKANDX does not guarantee
+            Property listings are sourced from public bank notices. Skandaxis does not guarantee
             auction outcomes. Buyers are advised to conduct independent due diligence before
             bidding.
           </Text>
         </Section>
 
-        <Text style={styles.copyright}>© {new Date().getFullYear()} SKANDX. All rights reserved.</Text>
+        <Text style={styles.copyright}>© {new Date().getFullYear()} Skandaxis. All rights reserved.</Text>
       </ScrollView>
     </>
   );

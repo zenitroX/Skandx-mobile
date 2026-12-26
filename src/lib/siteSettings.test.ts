@@ -38,7 +38,13 @@ describe('mergeSiteSettings', () => {
 
   it('does not let a merge change the defaults', () => {
     mergeSiteSettings([{ key: 'contact', value: { hotline_tel: '999' } }]);
-    expect(DEFAULT_SITE_SETTINGS.contact.hotline_tel).toBe('18002027526');
+    expect(DEFAULT_SITE_SETTINGS.contact.hotline_tel).toBe('');
+  });
+
+  it('has no phone number of its own: both come from Supabase', () => {
+    const { contact } = mergeSiteSettings([]);
+    expect(telHref(contact)).toBeNull();
+    expect(whatsappHref(contact)).toBeNull();
   });
 });
 

@@ -15,7 +15,7 @@ export const AUTH_REDIRECT_URL = Linking.createURL('auth/callback');
 
 export interface ProfileMetadata {
   full_name?: string;
-  phone?: string;
+  phone?: string | null;
   /** Preferred city or district (shared with the web app). null removes it. */
   city?: string | null;
   /** The website's keys for buying criteria; the older app keys below are only ever cleared. */

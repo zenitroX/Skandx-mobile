@@ -12,25 +12,10 @@ import { AuthField } from '@/components/AuthField';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { linkErrorMessage } from '@/lib/authCallback';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '@/lib/password';
-import { supabase } from '@/lib/supabase';
+import { exchangeCodeOnce, supabase } from '@/lib/supabase';
 import { fonts } from '@/lib/typography';
 
 type Param = string | string[] | undefined;
-
-// A code can be exchanged only once. Remounts (and React's doubled effects in development)
-// reuse the first exchange instead of sending a second one that Supabase would reject.
-const exchanges = new Map<string, Promise<void>>();
-
-function exchangeOnce(code: string): Promise<void> {
-  let pending = exchanges.get(code);
-  if (!pending) {
-    pending = supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) throw error;
-    });
-    exchanges.set(code, pending);
-  }
-  return pending;
-}
 
 function firstParam(value: Param): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
@@ -62,7 +47,7 @@ export default function ResetPasswordScreen() {
   useEffect(() => {
     if (!code || paramError) return;
     let active = true;
-    exchangeOnce(code).then(
+    exchangeCodeOnce(code).then(
       () => { if (active) setReady(true); },
       (e: unknown) => { if (active) setExchangeError(messageOf(e, 'This reset link is invalid or has expired.')); },
     );

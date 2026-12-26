@@ -9,11 +9,12 @@ import { config } from './config';
 // so values are split across several keys.
 const CHUNK_SIZE = 1800;
 
-const chunkedSecureStorage = {
+export const chunkedSecureStorage = {
   async getItem(key: string): Promise<string | null> {
     const countRaw = await SecureStore.getItemAsync(`${key}__n`);
     if (countRaw === null) return SecureStore.getItemAsync(key);
     const count = Number(countRaw);
+    if (!Number.isInteger(count) || count <= 0) return null;
     const parts: string[] = [];
     for (let i = 0; i < count; i++) {
       const part = await SecureStore.getItemAsync(`${key}__${i}`);
@@ -23,17 +24,29 @@ const chunkedSecureStorage = {
     return parts.join('');
   },
   async setItem(key: string, value: string): Promise<void> {
-    await chunkedSecureStorage.removeItem(key);
+    if (!value) {
+      await chunkedSecureStorage.removeItem(key);
+      return;
+    }
+    const prevRaw = await SecureStore.getItemAsync(`${key}__n`);
+    const prevCount = Number.isInteger(Number(prevRaw)) ? Number(prevRaw) : 0;
     const count = Math.ceil(value.length / CHUNK_SIZE);
+    // Write new chunks and count before removing old trailing chunks so an interrupted write keeps a valid session.
     for (let i = 0; i < count; i++) {
       await SecureStore.setItemAsync(`${key}__${i}`, value.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
     }
     await SecureStore.setItemAsync(`${key}__n`, String(count));
+    await SecureStore.deleteItemAsync(key);
+    for (let i = count; i < prevCount; i++) {
+      await SecureStore.deleteItemAsync(`${key}__${i}`);
+    }
   },
   async removeItem(key: string): Promise<void> {
     const countRaw = await SecureStore.getItemAsync(`${key}__n`);
     const count = Number(countRaw ?? 0);
-    for (let i = 0; i < count; i++) await SecureStore.deleteItemAsync(`${key}__${i}`);
+    if (Number.isInteger(count) && count > 0) {
+      for (let i = 0; i < count; i++) await SecureStore.deleteItemAsync(`${key}__${i}`);
+    }
     await SecureStore.deleteItemAsync(`${key}__n`);
     await SecureStore.deleteItemAsync(key);
   },

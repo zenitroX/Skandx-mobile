@@ -66,7 +66,7 @@ async function request<T>(
       });
     } catch (e) {
       if (opts.signal?.aborted) throw e;
-      throw new ApiError(0, "Couldn't reach SKANDX. Check your connection and try again.");
+      throw new ApiError(0, "Couldn't reach Skandaxis. Check your connection and try again.");
     }
 
     const text = await res.text();

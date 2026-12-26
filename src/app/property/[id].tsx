@@ -359,7 +359,7 @@ export default function PropertyDetailScreen() {
         <View style={styles.notice}>
           <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
           <Text style={styles.noticeText}>
-            SKANDX does not conduct auctions or accept bids. Bids go through the bank&apos;s official portal.
+            Skandaxis does not conduct auctions or accept bids. Bids go through the bank&apos;s official portal.
           </Text>
         </View>
       </ScrollView>

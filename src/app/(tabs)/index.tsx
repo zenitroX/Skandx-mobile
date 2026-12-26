@@ -118,7 +118,7 @@ export default function HomeScreen() {
 
         {/* Statutory notice (DESIGN.md section 8) */}
         <Text style={styles.notice}>
-          SKANDX does not conduct or accept live auction bids. Bids and EMD go through the bank’s official
+          Skandaxis does not conduct or accept live auction bids. Bids and EMD go through the bank’s official
           portals ({portalList(settings)}).
         </Text>
 
@@ -129,7 +129,7 @@ export default function HomeScreen() {
       <FoldingHeader
         layout={header}
         scrollY={scrollY}
-        title={<>skand<Text style={styles.logoX}>X</Text></>}
+        title={<>skanda<Text style={styles.logoX}>x</Text>is</>}
         titleStyle={styles.logo}
         onSearchPress={() => openListings()}
         onFilterPress={openFilters}

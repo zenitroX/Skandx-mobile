@@ -12,7 +12,7 @@ const BUNDLE_ID = IS_DEV ? 'in.skandx.app.dev' : 'in.skandx.app';
 const GOOGLE_MAPS_KEY = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 
 const config: ExpoConfig = {
-  name: IS_DEV ? 'SKANDX (Dev)' : 'SKANDX',
+  name: IS_DEV ? 'Skandaxis (Dev)' : 'Skandaxis',
   slug: 'skandx-mobile',
   scheme: 'skandx',
   version: '0.1.0',
@@ -66,7 +66,7 @@ const config: ExpoConfig = {
       {
         // Foreground only: used once to fill in the preferred location on the profile.
         locationWhenInUsePermission:
-          'SKANDX uses your location to fill in your preferred city. Only the city name is saved.',
+          'Skandaxis uses your location to fill in your preferred city. Only the city name is saved.',
       },
     ],
     // Release builds: R8 renames an Expo view class that is created by reflection, which crashes

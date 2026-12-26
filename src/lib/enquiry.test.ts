@@ -16,7 +16,7 @@ describe('enquiryErrorMessage', () => {
   });
 
   it('passes through network and validation messages', () => {
-    expect(enquiryErrorMessage({ status: 0, message: "Couldn't reach SKANDX." })).toBe("Couldn't reach SKANDX.");
+    expect(enquiryErrorMessage({ status: 0, message: "Couldn't reach Skandaxis." })).toBe("Couldn't reach Skandaxis.");
     expect(enquiryErrorMessage({ status: 400, message: 'Unsupported inquiryType.' })).toBe('Unsupported inquiryType.');
   });
 

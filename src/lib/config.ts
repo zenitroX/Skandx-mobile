@@ -9,8 +9,8 @@ export const config = {
   apiUrl: clean(process.env.EXPO_PUBLIC_API_URL),
   supabaseUrl: clean(process.env.EXPO_PUBLIC_SUPABASE_URL),
   supabaseAnonKey: (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '').trim(),
-  /** Optional public web origin (e.g. https://example.com) for share links to /properties/{slug}. */
-  webUrl: clean(process.env.EXPO_PUBLIC_WEB_URL),
+  /** The public website, for share and privacy links. Not a secret; the env var overrides it. */
+  webUrl: clean(process.env.EXPO_PUBLIC_WEB_URL) || 'https://skandx-frontend.vercel.app',
 };
 
 export const missingConfig: string[] = [
