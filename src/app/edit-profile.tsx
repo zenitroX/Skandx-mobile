@@ -49,17 +49,19 @@ export default function EditProfileScreen() {
 
   async function saveProfile() {
     setProfileError(null);
+    let normalizedPhone: string | null = null;
     if (phone.trim()) {
       const parsed = parsePhone(phone);
       if (!parsed.valid) { setProfileError(parsed.error ?? 'Invalid phone.'); return; }
+      normalizedPhone = parsed.e164;
     }
     setSaving(true);
     try {
       // The website reads `name`, older app builds `full_name`: keep both in step.
       const fullName = name.trim() || undefined;
-      // An empty location removes it (null), so the web app stops showing the old city.
+      // An empty phone or location removes it (null), so the web app stops showing the old value.
       const update: ProfileMetadata = {
-        name: fullName, full_name: fullName, phone: phone.trim() || undefined, city: city.trim() || null,
+        name: fullName, full_name: fullName, phone: normalizedPhone, city: city.trim() || null,
         // The website's keys. Older app builds' keys are cleared, so an old value can't come back.
         preferredAssetType: assetType, preferred_asset_type: null,
         preferredBudget: budget, budget: null,

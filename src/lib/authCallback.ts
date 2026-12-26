@@ -37,7 +37,9 @@ const LINK_ERRORS: Record<string, string> = {
 
 /** A fixed message for an error code from a link, or `fallback` for a code it does not know. */
 export function linkErrorMessage(code: string | undefined, fallback: string): string {
-  return (code && LINK_ERRORS[code.trim().toLowerCase()]) || fallback;
+  const key = code?.trim().toLowerCase() ?? '';
+  // Own keys only: a plain object also inherits 'constructor', '__proto__' and the like, which are not messages.
+  return Object.prototype.hasOwnProperty.call(LINK_ERRORS, key) ? LINK_ERRORS[key] : fallback;
 }
 
 export function parseAuthCallback(url: string): AuthCallbackParams {
@@ -46,7 +48,7 @@ export function parseAuthCallback(url: string): AuthCallbackParams {
   const hash = hashAt < 0 ? '' : url.slice(hashAt + 1);
   const queryAt = beforeHash.indexOf('?');
 
-  const params: Record<string, string> = {};
+  const params: Record<string, string> = Object.create(null); // no inherited keys: a link may name any key
   if (queryAt >= 0) parsePairs(beforeHash.slice(queryAt + 1), params);
   parsePairs(hash, params);
 

@@ -2,7 +2,7 @@
 // 5% agreement text is marked "proposed" – needs legal sign-off before launch.
 // Styled like the rest of the app: white cards, navy selection, serif headings.
 import { Ionicons } from '@/components/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import {
@@ -37,7 +37,7 @@ export default function AdvisorScreen() {
   // Keeps the form above the keyboard; the offset accounts for the stack header.
   const headerHeight = useHeaderHeight();
   const { data: propData, isLoading: propLoading } = useAuction(id);
-  const { profile } = useAuth();
+  const { user, profile, initializing } = useAuth();
   const createLead = useCreateLead();
 
   const [inquiryType, setInquiryType] = useState<InquiryType>('GENERAL_GUIDANCE');
@@ -67,6 +67,7 @@ export default function AdvisorScreen() {
         propertyTitle: listing?.title,
         customerName: fullName ?? undefined,
         phone: phoneRes.e164,
+        email: user?.email ?? undefined,
         preferredContact: 'PHONE',
         inquiryType,
         message: message.trim() || undefined,
@@ -80,6 +81,7 @@ export default function AdvisorScreen() {
     }
   }
 
+  if (!initializing && !user) return <Redirect href="/auth/sign-in" />;
   if (propLoading) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
 
   if (submitted) {

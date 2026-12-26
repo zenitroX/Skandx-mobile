@@ -107,25 +107,27 @@ export function useSiteSettings() {
   return data ?? DEFAULT_SITE_SETTINGS;
 }
 
+async function requireAccessToken(): Promise<string> {
+  // Always use the freshest token; supabase-js refreshes it if needed.
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw Object.assign(new Error('Please sign in again.'), { status: 401 });
+  return token;
+}
+
 export function useMyLeads() {
   const { session } = useAuth();
   return useQuery({
     queryKey: queryKeys.myLeads(session?.user.id),
     enabled: !!session,
-    queryFn: ({ signal }) => api.myLeads(session!.access_token, signal),
+    queryFn: async ({ signal }) => api.myLeads(await requireAccessToken(), signal),
   });
 }
 
 export function useCreateLead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: CreateLeadBody) => {
-      // Always use the freshest token; supabase-js refreshes it if needed.
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw Object.assign(new Error('Please sign in again.'), { status: 401 });
-      return api.createLead(body, token);
-    },
+    mutationFn: async (body: CreateLeadBody) => api.createLead(body, await requireAccessToken()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['my-leads'] }),
   });
 }

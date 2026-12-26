@@ -26,7 +26,7 @@ const SLIDES: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'chatbubbles-outline',
     title: 'Talk to an advisor',
-    body: 'Ask about the next step. SKANDX does not conduct auctions or accept bids; bids go through the bank’s official portals.',
+    body: 'Ask about the next step. Skandaxis does not conduct auctions or accept bids; bids go through the bank’s official portals.',
   },
 ];
 

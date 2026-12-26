@@ -7,6 +7,9 @@ import { fonts } from '@/lib/typography';
 
 type Props = TextInputProps & { label: string; secure?: boolean };
 
+// Password fields get no autocorrect or suggestions, even while shown, so the keyboard cannot learn the password.
+const NO_LEARNING = { autoCorrect: false, spellCheck: false, autoCapitalize: 'none' } as const;
+
 /** Labelled, borderless pill input. Password fields get a show/hide toggle. */
 export function AuthField({ label, secure = false, ...rest }: Props) {
   const colors = useLegacyColors();
@@ -22,6 +25,7 @@ export function AuthField({ label, secure = false, ...rest }: Props) {
           placeholderTextColor={colors.textDisabled}
           secureTextEntry={secure && hidden}
           {...rest}
+          {...(secure ? NO_LEARNING : {})}
         />
         {secure && (
           <Pressable

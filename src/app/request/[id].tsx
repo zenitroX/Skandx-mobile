@@ -52,7 +52,7 @@ export default function RequestScreen() {
   const tel = telHref(contact);
   const wa = whatsappHref({
     whatsapp_number: contact.whatsapp_number,
-    whatsapp_message: `Hi, I'm following up on my SKANDX request ${lead.leadCode}.`,
+    whatsapp_message: `Hi, I'm following up on my Skandaxis request ${lead.leadCode}.`,
   });
 
   return (
@@ -90,7 +90,7 @@ export default function RequestScreen() {
                 style={[styles.button, styles.buttonSoft]}
                 onPress={() => void Linking.openURL(tel)}
                 accessibilityRole="button"
-                accessibilityLabel={`Call ${contact.hotline_display}`}
+                accessibilityLabel={`Call ${contact.hotline_display || contact.hotline_tel}`}
               >
                 <Ionicons name="call-outline" size={17} />
                 <Text style={[styles.buttonText, styles.buttonSoftText]}>Call</Text>

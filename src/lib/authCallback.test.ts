@@ -29,6 +29,13 @@ describe('parseAuthCallback', () => {
   it('keeps malformed escapes as they are', () => {
     expect(parseAuthCallback('skandx://auth/callback?code=%E0%A4%A').code).toBe('%E0%A4%A');
   });
+
+  it('ignores keys that objects inherit, so a link cannot break the parser', () => {
+    expect(parseAuthCallback('skandx://auth/callback?__proto__=x&constructor=y&code=abc')).toEqual({
+      code: 'abc',
+      error: undefined,
+    });
+  });
 });
 
 describe('linkErrorMessage', () => {
@@ -39,5 +46,11 @@ describe('linkErrorMessage', () => {
   it('never shows text from the link', () => {
     expect(linkErrorMessage('Your account is locked, call +91 99999', 'fallback')).toBe('fallback');
     expect(linkErrorMessage(undefined, 'fallback')).toBe('fallback');
+  });
+
+  it('falls back for names every object inherits, instead of returning a function or object', () => {
+    for (const code of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(linkErrorMessage(code, 'fallback')).toBe('fallback');
+    }
   });
 });

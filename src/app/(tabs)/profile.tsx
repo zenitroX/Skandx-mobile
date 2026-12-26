@@ -45,7 +45,7 @@ export default function ProfileScreen() {
                 <Ionicons name="person" size={36} color={colors.primary} />
               </View>
             </View>
-            <Text style={styles.name}>Welcome to SKANDX</Text>
+            <Text style={styles.name}>Welcome to Skandaxis</Text>
             <Text style={styles.sub}>Sign in to save properties, track auctions and talk to an advisor.</Text>
           </View>
           <View style={styles.guestButtons}>
@@ -58,7 +58,7 @@ export default function ProfileScreen() {
           </View>
           <AdvisoryDeskCard />
           <View style={[styles.card, styles.menu]}>
-            <MenuRow icon="information-circle-outline" label="About SKANDX" onPress={() => router.push('/about')} />
+            <MenuRow icon="information-circle-outline" label="About Skandaxis" onPress={() => router.push('/about')} />
           </View>
           {/* Scrolls with the page: pinned, it covered the values passing under it. */}
           {flags.themeToggle && <ThemeToggle style={[styles.themeToggle, { top: insets.top + 10 }]} />}
@@ -155,7 +155,7 @@ export default function ProfileScreen() {
 
         {/* Settings-style rows */}
         <View style={[styles.card, styles.menu]}>
-          <MenuRow icon="information-circle-outline" label="About SKANDX" onPress={() => router.push('/about')} />
+          <MenuRow icon="information-circle-outline" label="About Skandaxis" onPress={() => router.push('/about')} />
           <MenuRow
             icon="log-out-outline"
             label="Log out"
@@ -206,6 +206,8 @@ function AdvisoryDeskCard() {
   const { contact } = useSiteSettings();
   const tel = telHref(contact);
   const wa = whatsappHref(contact);
+  // With no number to call or message, the card would offer help with no way to ask for it.
+  if (!tel && !wa) return null;
 
   return (
     <View style={styles.desk}>
@@ -222,7 +224,7 @@ function AdvisoryDeskCard() {
             onPress={() => void Linking.openURL(tel)}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel={`Call ${contact.hotline_display}`}
+            accessibilityLabel={`Call ${contact.hotline_display || contact.hotline_tel}`}
           >
             <Ionicons name="call" size={17} color={palettes.light.icon} keepColor />
             <Text style={styles.deskCallText}>Call</Text>

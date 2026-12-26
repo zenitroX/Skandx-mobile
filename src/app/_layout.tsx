@@ -120,7 +120,7 @@ function RootStack() {
         <Stack.Screen name="auth/callback" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="auth/reset-password" options={{ title: 'New Password', headerShown: false }} />
         <Stack.Screen name="advisor/[id]" options={{ title: 'Talk to an Advisor' }} />
-        <Stack.Screen name="about" options={{ title: 'About SKANDX' }} />
+        <Stack.Screen name="about" options={{ title: 'About Skandaxis' }} />
         <Stack.Screen name="requests" options={{ title: 'Advisor requests' }} />
         <Stack.Screen name="request/[id]" options={{ title: 'Request details' }} />
         <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
