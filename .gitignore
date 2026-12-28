@@ -57,3 +57,6 @@ yarn-error.*
 !/.claude/hooks/
 /.idea/
 bugreport-*.zip
+
+# Session notes can name unfixed problems; this repo is public.
+/.brain/
