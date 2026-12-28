@@ -3,6 +3,7 @@ import { chunkedSecureStorage } from './supabase';
 const mockStore = new Map<string, string>();
 
 jest.mock('react-native-url-polyfill/auto', () => ({}));
+jest.mock('./webcrypto', () => ({}));
 jest.mock('react-native', () => ({
   AppState: { addEventListener: jest.fn() },
   Platform: { OS: 'ios' },

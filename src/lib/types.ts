@@ -133,6 +133,8 @@ export interface CreateLeadBody {
   message?: string;
   agreementAccepted?: boolean;
   acceptedName?: string;
+  /** The agreement version the customer read; the server refuses any other. */
+  agreementVersion?: string;
 }
 
 export interface CreateLeadResponse {
@@ -151,6 +153,8 @@ export interface MyLead {
   inquiryType: InquiryType | string;
   status: LeadStatus;
   createdAt: string;
+  /** The agreement version the customer accepted; null for requests made before versions were recorded. */
+  agreementVersion?: string | null;
 }
 
 export type TypeBucket = 'residential' | 'commercial' | 'land' | 'industrial';

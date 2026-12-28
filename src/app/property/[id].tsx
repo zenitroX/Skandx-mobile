@@ -112,6 +112,8 @@ export default function PropertyDetailScreen() {
   const openPdf = () => {
     if (l.noticePdfUrl) router.push({ pathname: '/pdf', params: { id: l.routeKey } });
   };
+  // Scraped data, not verified as the bank's own site: name the real host instead of asserting it is the bank's.
+  const noticeHost = l.noticePdfUrl ? /^https?:\/\/([^/?#]+)/i.exec(l.noticePdfUrl)?.[1]?.toLowerCase() : null;
   const openMap = () => {
     if (mapQuery) void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`);
   };
@@ -329,7 +331,7 @@ export default function PropertyDetailScreen() {
               <IconBadge icon="document-attach-outline" />
               <View style={styles.flex}>
                 <Text style={styles.linkTitle}>Bank sale notice</Text>
-                <Text style={styles.linkSub}>PDF from the bank</Text>
+                <Text style={styles.linkSub}>{noticeHost ? `PDF from ${noticeHost}` : 'PDF'}</Text>
               </View>
               <Ionicons name="open-outline" size={18} color={colors.primary} />
             </Pressable>

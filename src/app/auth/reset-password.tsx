@@ -12,7 +12,7 @@ import { AuthField } from '@/components/AuthField';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { linkErrorMessage } from '@/lib/authCallback';
 import { MIN_PASSWORD_LENGTH, validateNewPassword } from '@/lib/password';
-import { exchangeCodeOnce, supabase } from '@/lib/supabase';
+import { exchangeRecoveryCode, supabase } from '@/lib/supabase';
 import { fonts } from '@/lib/typography';
 
 type Param = string | string[] | undefined;
@@ -47,7 +47,7 @@ export default function ResetPasswordScreen() {
   useEffect(() => {
     if (!code || paramError) return;
     let active = true;
-    exchangeCodeOnce(code).then(
+    exchangeRecoveryCode(code).then(
       () => { if (active) setReady(true); },
       (e: unknown) => { if (active) setExchangeError(messageOf(e, 'This reset link is invalid or has expired.')); },
     );

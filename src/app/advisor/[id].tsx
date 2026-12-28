@@ -73,6 +73,7 @@ export default function AdvisorScreen() {
         message: message.trim() || undefined,
         agreementAccepted: isPaid ? true : undefined,
         acceptedName: isPaid ? legalName.trim() : undefined,
+        agreementVersion: isPaid ? AGREEMENT_VERSION : undefined,
       });
       setLeadCode(res.leadCode);
       setSubmitted(true);

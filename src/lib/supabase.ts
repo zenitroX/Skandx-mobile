@@ -1,9 +1,11 @@
 import 'react-native-url-polyfill/auto';
+import './webcrypto';
 import { createClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { AppState, Platform } from 'react-native';
 
 import { config } from './config';
+import { sharePending } from './sharePending';
 
 // SecureStore warns above ~2 KB per value and a Supabase session can exceed that,
 // so values are split across several keys.
@@ -82,6 +84,19 @@ export function exchangeCodeOnce(code: string): Promise<void> {
     codeExchanges.set(code, pending);
   }
   return pending;
+}
+
+const recoveryExchanges = new Map<string, Promise<void>>();
+
+/**
+ * Exchanges a password-reset code for a recovery session. Only a call still in flight is shared, so opening a
+ * used link again asks the server, which refuses it. (exchangeCodeOnce keeps settled codes for Google sign-in.)
+ */
+export function exchangeRecoveryCode(code: string): Promise<void> {
+  return sharePending(recoveryExchanges, code, async () => {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) throw error;
+  });
 }
 
 // Refresh tokens only while the app is in the foreground.
