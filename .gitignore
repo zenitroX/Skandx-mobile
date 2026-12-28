@@ -50,6 +50,10 @@ yarn-error.*
 *.aab
 
 # Local tools and device reports. EAS Build uploads everything that is not ignored.
-/.claude/
+# settings.json and hooks/ are shared (team-wide hooks/permissions); everything
+# else under .claude/ (settings.local.json, launch.json, worktrees/) stays local.
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
 /.idea/
 bugreport-*.zip
