@@ -105,7 +105,7 @@ export function keyFacts(
     facts.push({ kind: 'area', label: `${formatIndianNumber(Math.round(listing.areaSqft))} sq ft` });
   }
   const builtUp = statedText(listing.builtUpArea);
-  if (builtUp) facts.push({ kind: 'builtUp', label: `${builtUp} built-up` });
+  if (builtUp && !restatesArea(builtUp, listing.areaSqft)) facts.push({ kind: 'builtUp', label: `${builtUp} built-up` });
   if (listing.beds != null && listing.beds > 0) facts.push({ kind: 'beds', label: plural(listing.beds, 'bed') });
   if (listing.baths != null && listing.baths > 0) facts.push({ kind: 'baths', label: plural(listing.baths, 'bath') });
   const furnishing = statedText(listing.furnishing);

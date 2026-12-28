@@ -61,3 +61,17 @@ skandx-backend-tests memory), `npx tsc --noEmit` / `npx expo lint` / `npx jest` 
 - Mobile finding #1 (unverified custom URL scheme `skandx://`, needs associatedDomains /
   intentFilters with autoVerify) — outside the six picked topics; larger architectural item
   (needs an https universal-link domain).
+
+## 2026-12-28 — committed and pushed; listings snapshot repaired
+
+- All three repos committed and pushed to `rajkrish` (mobile `8ea9c8d`, backend `e8049eb`,
+  frontend `87c8a86`). This supersedes the "all uncommitted" note above.
+- Backend `data/auctions_data.json`: removed 3 placeholder rows from the old ingestion script and
+  restored 2 real listings that the working copy had dropped.
+- Next: mobile UI improvements.
+
+## 2026-12-28 — property detail screen
+
+- Built-up area chip hidden when it only repeats the sq ft figure; photo counter added.
+- Card order: price, schedule, risks, bank and sale notice, then location and the rest.
+- `LocationMapPreview.web.tsx` stubs the map so the web preview can start (`expo-maps` is native only).

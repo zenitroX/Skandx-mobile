@@ -265,6 +265,40 @@ export default function PropertyDetailScreen() {
           )}
         </Card>
 
+        {/* Risks */}
+        {l.riskDisclosures.length > 0 && (
+          <Card title="Risk disclosures" icon="alert-circle-outline" tone="warning">
+            {l.riskDisclosures.map((r, i) => (
+              <View key={i} style={styles.riskRow}>
+                <View style={styles.riskDot} />
+                <Text style={styles.riskText}>{r}</Text>
+              </View>
+            ))}
+          </Card>
+        )}
+
+        {/* Bank and its sale notice. The heading names the bank row; an unstated branch is left out. */}
+        <Card title="Bank" icon="business-outline">
+          <Text style={[styles.rowValue, !bank && styles.muted]}>{bank ?? NOT_STATED}</Text>
+          {branch && <DetailRow label="Branch" value={branch} />}
+          {source && !repeatsText(source, bank) && <DetailRow label="Source" value={source} />}
+          {l.noticePdfUrl && (
+            <Pressable
+              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+              onPress={openPdf}
+              accessibilityRole="link"
+              accessibilityLabel="Open the bank's sale notice (PDF)"
+            >
+              <IconBadge icon="document-attach-outline" />
+              <View style={styles.flex}>
+                <Text style={styles.linkTitle}>Bank sale notice</Text>
+                <Text style={styles.linkSub}>{noticeHost ? `PDF from ${noticeHost}` : 'PDF'}</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color={colors.primary} />
+            </Pressable>
+          )}
+        </Card>
+
         {/* Location: the map, plus any district, state or pincode the address under the title leaves out */}
         <Card title="Location" icon="location-outline">
           {!mapQuery && <Text style={styles.locationText}>{NOT_STATED}</Text>}
@@ -316,44 +350,10 @@ export default function PropertyDetailScreen() {
           </Card>
         )}
 
-        {/* Bank and its sale notice. The heading names the bank row; an unstated branch is left out. */}
-        <Card title="Bank" icon="business-outline">
-          <Text style={[styles.rowValue, !bank && styles.muted]}>{bank ?? NOT_STATED}</Text>
-          {branch && <DetailRow label="Branch" value={branch} />}
-          {source && !repeatsText(source, bank) && <DetailRow label="Source" value={source} />}
-          {l.noticePdfUrl && (
-            <Pressable
-              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
-              onPress={openPdf}
-              accessibilityRole="link"
-              accessibilityLabel="Open the bank's sale notice (PDF)"
-            >
-              <IconBadge icon="document-attach-outline" />
-              <View style={styles.flex}>
-                <Text style={styles.linkTitle}>Bank sale notice</Text>
-                <Text style={styles.linkSub}>{noticeHost ? `PDF from ${noticeHost}` : 'PDF'}</Text>
-              </View>
-              <Ionicons name="open-outline" size={18} color={colors.primary} />
-            </Pressable>
-          )}
-        </Card>
-
         {/* Verification */}
         {checks.length > 0 && (
           <Card title="Verification" icon="shield-checkmark-outline">
             {checks.map((c) => <CheckRow key={c.key} check={c} />)}
-          </Card>
-        )}
-
-        {/* Risks */}
-        {l.riskDisclosures.length > 0 && (
-          <Card title="Risk disclosures" icon="alert-circle-outline" tone="warning">
-            {l.riskDisclosures.map((r, i) => (
-              <View key={i} style={styles.riskRow}>
-                <View style={styles.riskDot} />
-                <Text style={styles.riskText}>{r}</Text>
-              </View>
-            ))}
           </Card>
         )}
 
@@ -455,6 +455,9 @@ function Gallery({ images, sample }: { images: string[]; sample: boolean }) {
         )}
 
         {sample && <SamplePhotoTag />}
+        {images.length > 1 && (
+          <Text style={styles.counter}>{index + 1} / {images.length}</Text>
+        )}
       </View>
 
       {/* Every photo as a thumbnail, like the website; tapping one shows it above. */}
@@ -651,6 +654,20 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
     backgroundColor: colors.surfaceHover,
     minHeight: HERO_HEIGHT,
     justifyContent: 'center',
+  },
+  counter: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(26,38,59,0.7)',
+    color: '#F7F8FA',
+    fontSize: 12,
+    fontFamily: fonts.sansSemi,
+    fontVariant: ['tabular-nums'],
   },
   thumbs: { gap: THUMB_GAP, paddingHorizontal: H_PAD, paddingTop: 10 },
   thumb: { width: THUMB_W, height: 54, borderRadius: 8, borderWidth: 2, borderColor: 'transparent' },

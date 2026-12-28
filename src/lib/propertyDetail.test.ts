@@ -104,6 +104,9 @@ describe('keyFacts', () => {
   it('skips zero and placeholder values', () => {
     expect(keyFacts({ ...none, areaSqft: 0, beds: 0, builtUpArea: 'Not available', furnishing: 'N/A' })).toEqual([]);
   });
+  it('shows an area once when the built-up text only restates it', () => {
+    expect(keyFacts({ ...none, areaSqft: 27215.56, builtUpArea: '27215.56 sq feet' }).map((f) => f.kind)).toEqual(['area']);
+  });
   it('keeps built-up area and furnishing text', () => {
     expect(keyFacts({ ...none, builtUpArea: '1,200 sq ft', furnishing: 'SEMI_FURNISHED' }).map((f) => f.label))
       .toEqual(['1,200 sq ft built-up', 'Semi furnished']);
