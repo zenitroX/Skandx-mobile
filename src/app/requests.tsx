@@ -1,16 +1,16 @@
 // Advisor requests: what the user has asked the desk and where each one stands. Opened from Profile.
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EnquiryList } from '@/components/PropertyLists';
+import { QuietRefreshControl } from '@/components/QuietRefreshControl';
 import { useMyLeads } from '@/hooks/queries';
 import { useAuth } from '@/providers/AuthProvider';
-import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
+import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 
 export default function RequestsScreen() {
   const insets = useSafeAreaInsets();
-  const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
   const { user } = useAuth();
   const { refetch } = useMyLeads();
@@ -26,9 +26,7 @@ export default function RequestsScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-      refreshControl={user ? (
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
-      ) : undefined}
+      refreshControl={user ? <QuietRefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
     >
       <View style={styles.card}>
         <EnquiryList />

@@ -127,10 +127,17 @@ export default function RequestScreen() {
           </Text>
         )}
         {PAID_TYPES.includes(lead.inquiryType as InquiryType) && (
-          // shortcut: shows the app's current wording; ask the server for the accepted version once it changes.
           <View style={styles.agreement}>
-            <Text style={styles.label}>Service agreement you accepted ({AGREEMENT_VERSION})</Text>
-            <Text style={styles.body}>{AGREEMENT_TEXT}</Text>
+            <Text style={styles.label}>
+              Service agreement you accepted ({lead.agreementVersion ?? 'version not recorded'})
+            </Text>
+            {lead.agreementVersion === AGREEMENT_VERSION ? (
+              <Text style={styles.body}>{AGREEMENT_TEXT}</Text>
+            ) : (
+              <Text style={styles.body}>
+                The full wording of this version is not kept in the app. Ask the advisory desk for a copy.
+              </Text>
+            )}
           </View>
         )}
       </Section>

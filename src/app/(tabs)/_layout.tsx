@@ -5,6 +5,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@/components/Ionicons';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { FLOATING_BAR_HEIGHT, FLOATING_BAR_INSET, FLOATING_BAR_RADIUS, floatingBarFrame } from '@/lib/floatingBar';
 import { fonts } from '@/lib/typography';
@@ -23,12 +24,18 @@ const ICON_SIZE = 20;
 const SLIDE = { duration: 240, easing: Easing.out(Easing.cubic) };
 const CAPSULE_HEIGHT = FLOATING_BAR_HEIGHT - 2 * FLOATING_BAR_INSET;
 
-/** An icon over its label. The tab bar keeps its own colours and the lighter icon weight. */
+/**
+ * An icon over its label. The tab bar keeps its own colours and the lighter icon weight.
+ * Signed in, Profile shows the person's picture, ringed in the face's colour.
+ */
 function TabFace({ tab, open, color }: { tab: Tab; open: boolean; color: string }) {
   const styles = useLegacyStyles(makeStyles);
+  const icon = (
+    <Ionicons name={open ? tab.icon : (`${tab.icon}-outline` as const)} size={ICON_SIZE} color={color} keepColor thick={false} />
+  );
   return (
     <View style={styles.face}>
-      <Ionicons name={open ? tab.icon : (`${tab.icon}-outline` as const)} size={ICON_SIZE} color={color} keepColor thick={false} />
+      {tab.name === 'profile' ? <ProfileAvatar size={ICON_SIZE + 2} ring={color} fallback={icon} /> : icon}
       {/* A fixed text size keeps the label inside the 56 dp bar. */}
       <Text style={[styles.label, { color }]} numberOfLines={1} allowFontScaling={false}>
         {tab.label}

@@ -29,13 +29,15 @@ export default function PdfScreen() {
     : pdfUrl;
   // The page may only move within the document (or Google's viewer of it); any other link is blocked.
   const allowedHosts = new Set([pdfUrl && hostOf(pdfUrl), android ? VIEWER_HOST : null].filter(Boolean));
+  // Scraped data, not verified as the bank's own site: show the real host rather than a bare trust claim.
+  const sourceHost = pdfUrl ? hostOf(pdfUrl) : null;
 
   return (
     // Ends above the gesture bar, which would otherwise cover the viewer's page controls.
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
       <Stack.Screen
         options={{
-          title: 'Bank sale notice',
+          title: sourceHost ? `Sale notice · ${sourceHost}` : 'Bank sale notice',
           // If the viewer cannot show the file, it can still open in the browser.
           headerRight: pdfUrl
             ? () => (
