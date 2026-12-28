@@ -3,8 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SavedList } from '@/components/PropertyLists';
-import { StatusBarScrim } from '@/components/StatusBarScrim';
-import { HEADER, TabHeader } from '@/components/TabHeader';
+import { AdvisorButton, HEADER, PinnedTabHeader } from '@/components/TabHeader';
 import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 
 export default function SavedScreen() {
@@ -13,19 +12,15 @@ export default function SavedScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + HEADER.top, paddingBottom: insets.bottom + 110 }]}
-      >
-        <TabHeader title="Saved properties" style={styles.header} />
+      <PinnedTabHeader title="Saved properties" action={<AdvisorButton />} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 110 }]}>
         <SavedList />
       </ScrollView>
-      <StatusBarScrim />
     </View>
   );
 }
 
 const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: HEADER.side },
-  header: { marginBottom: HEADER.gap },
+  content: { paddingHorizontal: HEADER.side, paddingTop: HEADER.gap - 8 },
 });

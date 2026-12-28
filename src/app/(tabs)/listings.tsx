@@ -4,7 +4,7 @@ import { Ionicons } from '@/components/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
+  ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
@@ -13,9 +13,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingCard } from '@/components/ListingCard';
+import { QuietRefreshControl } from '@/components/QuietRefreshControl';
 import { Reveal, useRevealScroll } from '@/components/ScrollReveal';
 import { StaleNotice } from '@/components/StaleNotice';
-import { FoldingHeader, HEADER, useFoldingHeader } from '@/components/TabHeader';
+import { AdvisorButton, FoldingHeader, HEADER, useFoldingHeader } from '@/components/TabHeader';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { useAuctionList, useFacets } from '@/hooks/queries';
 import { fonts } from '@/lib/typography';
@@ -145,15 +146,7 @@ export default function ListingsScreen() {
         keyboardShouldPersistTaps="handled"
         // Scrolling folds the search bar away, so close the keyboard with it.
         keyboardDismissMode="on-drag"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-            progressViewOffset={header.expanded}
-          />
-        }
+        refreshControl={<QuietRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListHeaderComponent={
           <View style={styles.header}>
             {/* Sort: swipeable chips, edge to edge */}
@@ -217,6 +210,7 @@ export default function ListingsScreen() {
         layout={header}
         scrollY={scrollY}
         title="Listings"
+        action={<AdvisorButton />}
         aside={data?.total != null && (
           <Text style={styles.count}>
             <Text style={styles.countStrong}>{data.total}</Text> {data.total === 1 ? 'property' : 'properties'}

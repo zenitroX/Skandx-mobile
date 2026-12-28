@@ -1,5 +1,5 @@
-// Profile screen: avatar header, Saved and Requests tiles that open each list, the advisory
-// desk, and settings-style rows.
+// Profile screen: the tabs' title row with the theme switch, the avatar, Saved and Requests tiles
+// that open each list, the advisory desk, and settings-style rows.
 // (The website-style Account Overview layout is saved in docs/website-layout-reference/.)
 import { Ionicons } from '@/components/Ionicons';
 import { palettes } from '@/theme';
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { StatusBarScrim } from '@/components/StatusBarScrim';
+import { HEADER, PinnedTabHeader } from '@/components/TabHeader';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { flags } from '@/lib/flags';
 import { useMyLeads, useSiteSettings, useWatchlistIds } from '@/hooks/queries';
@@ -31,13 +31,18 @@ export default function ProfileScreen() {
   const { data: savedIds } = useWatchlistIds();
   const { data: leads } = useMyLeads();
 
-  const scrollPad = { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 };
+  const scrollPad = { paddingTop: HEADER.gap - 8, paddingBottom: insets.bottom + 110 };
 
   if (initializing) return <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>;
+
+  const header = (
+    <PinnedTabHeader title="Profile" action={flags.themeToggle ? <ThemeToggle style={styles.themeToggle} /> : null} />
+  );
 
   if (!user) {
     return (
       <View style={styles.screen}>
+        {header}
         <ScrollView contentContainerStyle={[styles.content, scrollPad]}>
           <View style={styles.hero}>
             <View style={[styles.ring, { borderColor: colors.primaryLight }]}>
@@ -60,10 +65,7 @@ export default function ProfileScreen() {
           <View style={[styles.card, styles.menu]}>
             <MenuRow icon="information-circle-outline" label="About Skandaxis" onPress={() => router.push('/about')} />
           </View>
-          {/* Scrolls with the page: pinned, it covered the values passing under it. */}
-          {flags.themeToggle && <ThemeToggle style={[styles.themeToggle, { top: insets.top + 10 }]} />}
         </ScrollView>
-        <StatusBarScrim />
       </View>
     );
   }
@@ -104,8 +106,9 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.screen}>
+      {header}
       <ScrollView contentContainerStyle={[styles.content, scrollPad]}>
-        {/* Header */}
+        {/* Who is signed in */}
         <View style={styles.hero}>
           <View style={[styles.ring, { borderColor: complete ? colors.success : colors.accent }]}>
             <View style={styles.avatar}>
@@ -173,10 +176,7 @@ export default function ProfileScreen() {
             danger
           />
         </View>
-        {/* Scrolls with the page: pinned, it covered the values passing under it. */}
-        {flags.themeToggle && <ThemeToggle style={[styles.themeToggle, { top: insets.top + 10 }]} />}
       </ScrollView>
-      <StatusBarScrim />
     </View>
   );
 }
@@ -249,8 +249,8 @@ const cardSurface = (colors: LegacyColors) =>
 
 const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  // Fixed in the top-right corner, outside the scroll view; the avatar header is centred.
-  themeToggle: { position: 'absolute', right: 16 },
+  // The size of the profile button it stands in for.
+  themeToggle: { width: HEADER.row, height: HEADER.row, borderRadius: HEADER.row / 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   content: { paddingHorizontal: 16 },
   card: cardSurface(colors),
