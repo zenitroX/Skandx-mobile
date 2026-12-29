@@ -1,4 +1,4 @@
-// SKANDX brand tokens, taken from DESIGN.md (section 2, light theme). They match the
+// Skandaxis brand tokens, taken from DESIGN.md (section 2, light theme). They match the
 // website (skandx-frontend): navy, amber, canvas and panel greys sampled to within a shade.
 // Screens import from here and never hard-code hex values. Keep the existing
 // names stable; add new tokens when a screen needs them.

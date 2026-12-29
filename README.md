@@ -1,6 +1,6 @@
-# SKANDX Mobile
+# Skandaxis Mobile
 
-Buyer-facing React Native app for the [SKANDX](https://skandx.in) bank auction property marketplace.
+Buyer-facing React Native app for the Skandaxis bank auction property marketplace.
 
 Built with **Expo SDK 58**, **React Native 0.88**, and **TypeScript**. Connects to the existing Python backend and Supabase Auth.
 
@@ -74,7 +74,7 @@ Edit `.env.local` with your values:
 EXPO_PUBLIC_API_URL=https://<your-render-service>.onrender.com
 EXPO_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
-EXPO_PUBLIC_WEB_URL=https://skandx.in   # optional, used for share links
+EXPO_PUBLIC_WEB_URL=https://skandx-frontend.vercel.app   # optional, used for share links
 ```
 
 ### Run
@@ -113,7 +113,7 @@ npm run lint            # eslint
 ## Auth: Google Sign-In Setup
 
 1. Add `skandx://auth/callback` to **Supabase Dashboard → Auth → URL Configuration → Redirect URLs**.
-2. For production builds, add your `in.skandx.app` bundle ID to the OAuth client in Google Cloud Console.
+2. For production builds, add your `com.skandaxis.app` bundle ID to the OAuth client in Google Cloud Console.
 
 ---
 
@@ -121,7 +121,7 @@ npm run lint            # eslint
 
 - **Listings are API-only.** Supabase direct `SELECT` on `auction_properties` was revoked in migration 004. All listing reads go through `GET /api/v1/auctions`.
 - **Photos.** A property with no photos says so. Stock pictures that come with the data are labelled "Sample photo".
-- **5 % service-fee agreement.** The text in `src/lib/agreement.ts` is marked `v1.0-proposed` and requires legal sign-off before launch.
+- **5 % service-fee agreement.** The text in `src/lib/agreement.ts` is marked `v1.1-proposed` and requires legal sign-off before launch.
 - **Render cold starts.** The API client uses a 45 s timeout and keeps retrying while the server wakes.
 
 ---
@@ -141,4 +141,4 @@ git push origin rajkrish
 
 ## License
 
-Proprietary — © 2026 SKANDX. All rights reserved.
+Proprietary — © 2026 Skandaxis. All rights reserved.

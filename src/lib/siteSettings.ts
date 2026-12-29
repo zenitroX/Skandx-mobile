@@ -27,7 +27,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     hotline_tel: '',
     whatsapp_number: '',
     whatsapp_message: 'Hello Skandaxis Advisory Desk, I would like assistance with an auction listing.',
-    support_email: 'auctions@skandx.in',
+    support_email: 'support@skandaxis.com',
     office_address: '7th Floor, Tidel Park, Rajiv Gandhi Salai, Taramani, Chennai – 600113, Tamil Nadu',
   },
   bidding_portals: ['e-Bikray', 'IBAPI', 'MSTC', 'C1 India'],

@@ -114,7 +114,7 @@ export default function HomeScreen() {
       <FoldingHeader
         layout={header}
         scrollY={scrollY}
-        title={<>skanda<Text style={styles.logoX}>x</Text>is</>}
+        title="Skandaxis"
         titleStyle={styles.logo}
         onSearchPress={() => openListings()}
         onFilterPress={openFilters}
@@ -132,7 +132,6 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
   configWarnText: { fontSize: 12, color: colors.error, marginTop: 4 },
 
   logo: { color: colors.wordmark },
-  logoX: { color: colors.accent },
   searchText: { flexShrink: 1, fontSize: 14, fontFamily: fonts.sans, color: colors.textTertiary },
 
   chips: { paddingHorizontal: SIDE, paddingTop: HEADER.chipsTop, paddingBottom: 2, gap: 8 },

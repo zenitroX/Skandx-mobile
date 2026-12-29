@@ -4,8 +4,8 @@ import type { ExpoConfig } from 'expo/config';
 // Runtime settings (API URL, Supabase) come from EXPO_PUBLIC_* variables; see .env.example.
 const IS_DEV = process.env.APP_VARIANT === 'development';
 
-// TODO: confirm the real bundle identifiers before the first store build.
-const BUNDLE_ID = IS_DEV ? 'in.skandx.app.dev' : 'in.skandx.app';
+// Permanent once the first build is uploaded to Google Play.
+const BUNDLE_ID = IS_DEV ? 'com.skandaxis.app.dev' : 'com.skandaxis.app';
 
 // Google Maps key for the profile location map (Android). Read at build time from .env.local;
 // without it the app builds and shows no map. Restrict the key to this package + signing SHA-1.
