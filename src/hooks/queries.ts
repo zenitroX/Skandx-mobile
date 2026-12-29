@@ -1,7 +1,9 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
+import { config } from '@/lib/config';
 import { mapListing, type Listing } from '@/lib/listing';
+import { smsEnabled } from '@/lib/phoneOtp';
 import { tokenFor } from '@/lib/session';
 import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from '@/lib/siteSettings';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +18,7 @@ export const queryKeys = {
   byIds: (ids: string[]) => ['auctions-by-ids', [...ids].sort()] as const,
   stats: ['stats'] as const,
   siteSettings: ['site-settings'] as const,
+  smsEnabled: ['sms-enabled'] as const,
   closingSoon: ['closing-soon'] as const,
   facets: ['facets'] as const,
   myLeads: (uid?: string) => ['my-leads', uid] as const,
@@ -106,6 +109,21 @@ export function useSiteSettings() {
     retry: 1,
   });
   return data ?? DEFAULT_SITE_SETTINGS;
+}
+
+/** Whether Supabase can text a code. False until it says so, so "Get OTP" shows only when it works. */
+export function useSmsEnabled(): boolean {
+  const { data } = useQuery({
+    queryKey: queryKeys.smsEnabled,
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`${config.supabaseUrl}/auth/v1/settings`, { headers: { apikey: config.supabaseAnonKey }, signal });
+      if (!res.ok) throw new Error(`Auth settings: ${res.status}`);
+      return smsEnabled(await res.json());
+    },
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+  return data ?? false;
 }
 
 async function requireAccessToken(userId: string | undefined): Promise<string> {

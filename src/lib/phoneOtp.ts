@@ -10,11 +10,19 @@ export function isPhoneVerified(
   return !!user?.phone_confirmed_at && !!user.phone && digits(user.phone) === digits(e164);
 }
 
+/** True only when Supabase's public auth settings say Phone is on, so unknown means off. */
+export function smsEnabled(settings: unknown): boolean {
+  return (settings as { external?: { phone?: unknown } } | null)?.external?.phone === true;
+}
+
 /** User-facing text for a failed "Get OTP" or "Verify". */
 export function otpErrorMessage(error: { code?: string; message?: string } | null | undefined): string {
+  const notSetUp = "SMS codes aren't set up yet. Save your number now and verify it later.";
+  // Changing a phone with no provider set up answers a generic code, so only the text tells.
+  if (/unable to get sms provider/i.test(error?.message ?? '')) return notSetUp;
   switch (error?.code) {
     case 'phone_provider_disabled':
-      return "SMS codes aren't set up yet. Save your number now and verify it later.";
+      return notSetUp;
     case 'sms_send_failed':
       return "Couldn't send the SMS. Check the number and try again.";
     case 'over_sms_send_rate_limit':

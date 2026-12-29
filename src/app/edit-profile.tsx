@@ -1,4 +1,4 @@
-// Edit profile: name, mobile number (verified by SMS code) and the buying criteria (preferred
+// Edit profile: name, mobile number (verified by SMS code when Supabase can send one) and the buying criteria (preferred
 // location, asset type and budget). Opened from Profile; saving returns there.
 import { Redirect, router } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Ionicons } from '@/components/Ionicons';
 import { LocationMapPreview } from '@/components/LocationMapPreview';
-import { useSiteSettings } from '@/hooks/queries';
+import { useSiteSettings, useSmsEnabled } from '@/hooks/queries';
 import { type Coords, useCurrentPlace } from '@/hooks/useCurrentPlace';
 import { assetTypeLabel, buyerProfile } from '@/lib/display';
 import { parseIndianMobile, parsePhone } from '@/lib/phone';
@@ -35,6 +35,7 @@ export default function EditProfileScreen() {
   const [assetType, setAssetType] = useState(profile.assetType);
   const [budget, setBudget] = useState(profile.budget);
   const settings = useSiteSettings();
+  const canText = useSmsEnabled();
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locationNote, setLocationNote] = useState<string | null>(null);
   const { detect, detecting } = useCurrentPlace();
@@ -138,7 +139,7 @@ export default function EditProfileScreen() {
                 <Ionicons name="checkmark-circle" size={16} color={colors.successText} />
                 <Text style={styles.verifiedText}>Verified</Text>
               </View>
-            ) : (
+            ) : canText && (
               <TouchableOpacity style={[styles.smallBtn, otpBusy && styles.dim]} onPress={sendOtp} disabled={otpBusy} accessibilityRole="button">
                 <Text style={styles.smallBtnText}>{otpSent ? 'Resend' : 'Get OTP'}</Text>
               </TouchableOpacity>
