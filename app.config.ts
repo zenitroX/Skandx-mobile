@@ -33,11 +33,17 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    allowBackup: false,
     // Expo's template and expo-location add these. The app draws over no other app, and the
     // approximate location is enough to fill in a city.
     blockedPermissions: [
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.ACCESS_FINE_LOCATION',
+      // Added by libraries for features the app does not use: old shared storage and biometric unlock.
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.USE_BIOMETRIC',
+      'android.permission.USE_FINGERPRINT',
     ],
     ...(GOOGLE_MAPS_KEY ? { config: { googleMaps: { apiKey: GOOGLE_MAPS_KEY } } } : {}),
   },
@@ -81,6 +87,7 @@ const config: ExpoConfig = {
     ],
     // Local Windows builds need CMake 4.x for long-path support; see the plugin file.
     './plugins/with-cmake-version.js',
+    './plugins/with-gwp-asan-off.js',
   ],
   experiments: {
     typedRoutes: false,
