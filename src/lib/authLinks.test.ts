@@ -13,11 +13,11 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 const calls: { url: string; body: Record<string, unknown> }[] = [];
-const realFetch = global.fetch;
+const realFetch = globalThis.fetch;
 const user = { id: 'user-a', aud: 'authenticated', email: 'a@example.com', app_metadata: {}, user_metadata: {}, created_at: '' };
 
 beforeAll(() => {
-  global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     calls.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
     const body = url.includes('/token')
@@ -26,7 +26,7 @@ beforeAll(() => {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }) as typeof fetch;
 });
-afterAll(() => { global.fetch = realFetch; });
+afterAll(() => { globalThis.fetch = realFetch; });
 beforeEach(() => { calls.length = 0; });
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
