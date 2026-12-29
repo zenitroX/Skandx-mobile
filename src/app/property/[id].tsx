@@ -261,9 +261,11 @@ export default function PropertyDetailScreen() {
             />
           )}
           {inspection && <ScheduleRow icon="eye-outline" label="Inspection" value={inspection} />}
-          {l.lastConfirmedAt && (
-            <ScheduleRow icon="refresh-outline" label="Last confirmed with the bank" value={formatDate(l.lastConfirmedAt)} />
-          )}
+          <ScheduleRow
+            icon="refresh-outline"
+            label="Last confirmed with the bank"
+            value={l.lastConfirmedAt ? formatDate(l.lastConfirmedAt) : NOT_STATED}
+          />
         </Card>
 
         {/* Risks */}
@@ -283,6 +285,9 @@ export default function PropertyDetailScreen() {
           <Text style={[styles.rowValue, !bank && styles.muted]}>{bank ?? NOT_STATED}</Text>
           {branch && <DetailRow label="Branch" value={branch} />}
           {source && !repeatsText(source, bank) && <DetailRow label="Source" value={source} />}
+          {!l.noticePdfUrl && (
+            <Text style={styles.rowLabel}>No link to the bank&apos;s notice. Ask the bank for it before you rely on these details.</Text>
+          )}
           {l.noticePdfUrl && (
             <Pressable
               style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}

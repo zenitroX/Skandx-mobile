@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AuthField } from '@/components/AuthField';
+import { PrivacyLink } from '@/components/PrivacyLink';
 import { useCloseWhenSignedIn } from '@/hooks/useCloseWhenSignedIn';
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { fonts } from '@/lib/typography';
@@ -28,6 +29,7 @@ export default function SignUpScreen() {
   async function handleSignUp() {
     setError(null);
     if (!name.trim()) { setError('Enter your full name.'); return; }
+    if (!email.trim() || !password) { setError('Enter your email and a password.'); return; }
     if (phone.trim()) {
       const parsed = parsePhone(phone);
       if (!parsed.valid) { setError(parsed.error ?? 'Invalid phone number.'); return; }
@@ -84,6 +86,8 @@ export default function SignUpScreen() {
             onChangeText={setPassword}
             secure
           />
+
+          <PrivacyLink>By signing up, you agree that we use these details to run your account.</PrivacyLink>
 
           <TouchableOpacity
             style={[styles.primaryBtn, styles.topGap, loading && styles.disabled]}

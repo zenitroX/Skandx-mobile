@@ -19,6 +19,7 @@ import type { InquiryType } from '@/lib/types';
 import { fonts } from '@/lib/typography';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAuction, useCreateLead } from '@/hooks/queries';
+import { PrivacyLink } from '@/components/PrivacyLink';
 import { AGREEMENT_TEXT, AGREEMENT_VERSION, PAID_TYPES } from '@/lib/agreement';
 
 const INQUIRY_LABELS: Record<InquiryType, string> = {
@@ -182,6 +183,10 @@ export default function AdvisorScreen() {
               </View>
             </View>
           )}
+
+          <PrivacyLink>
+            By submitting, you agree that an advisor may contact you about this property using these details.
+          </PrivacyLink>
 
           {error && (
             <View style={styles.errorBox}>

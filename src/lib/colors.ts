@@ -38,7 +38,6 @@ export const colors = {
   textDisabled: '#94A3B8',
   onPrimary: '#FFFFFF',      // text on navy
   onPrimaryLine: 'rgba(255,255,255,0.35)', // outline button on navy ("WhatsApp us")
-  online: '#4ADE80',         // "Advisory desk online" dot on navy
 
   // Status
   success: '#0D6E48',        // verified / live
