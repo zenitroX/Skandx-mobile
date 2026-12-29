@@ -128,7 +128,7 @@ export default function ProfileScreen() {
               color={complete ? colors.successText : colors.warningText}
             />
             <Text style={[styles.pillText, { color: complete ? colors.successText : colors.warningText }]}>
-              {complete ? 'Verified bidder' : `Add your ${missing} to finish your profile`}
+              {complete ? 'Profile complete' : `Add your ${missing} to finish your profile`}
             </Text>
           </View>
           <TouchableOpacity style={styles.editPill} onPress={() => router.push('/edit-profile')} accessibilityRole="button">

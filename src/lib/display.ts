@@ -39,7 +39,7 @@ export interface BuyerProfile {
   assetType: string | null;
   budget: string | null;
   avatarUrl: string | null;
-  /** Phone and city on file: the website's "Verified bidder" (otherwise "Profile incomplete"). */
+  /** Phone and city on file: the website's "Profile complete" (otherwise "Profile incomplete"). */
   complete: boolean;
 }
 

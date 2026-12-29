@@ -24,6 +24,7 @@ import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { config } from '@/lib/config';
 import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
+import { INDEPENDENCE_NOTICE } from '@/lib/disclaimer';
 import type { Listing } from '@/lib/listing';
 import {
   keyFacts, NOT_STATED, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, shareText, statedText,
@@ -361,7 +362,8 @@ export default function PropertyDetailScreen() {
         <View style={styles.notice}>
           <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
           <Text style={styles.noticeText}>
-            Skandaxis does not conduct auctions or accept bids. Bids go through the bank&apos;s official portal.
+            {INDEPENDENCE_NOTICE} It does not conduct auctions or accept bids; bids go through the bank&apos;s own portal.
+            Check the bank&apos;s original notice before you bid.
           </Text>
         </View>
       </ScrollView>
