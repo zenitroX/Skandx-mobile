@@ -15,7 +15,7 @@ export function PlaceholderImage({ size = 'card', style }: { size?: 'card' | 'fu
     <View style={[styles.container, size === 'full' && styles.full, style]}>
       <Ionicons name="business-outline" size={30} color={colors.textDisabled} />
       <Text style={styles.label}>No photos available</Text>
-      <Text style={styles.sub}>Images will appear when the bank releases them.</Text>
+      <Text style={styles.sub}>The listing has no photos of this property.</Text>
     </View>
   );
 }

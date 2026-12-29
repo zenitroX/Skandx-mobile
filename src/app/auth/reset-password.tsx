@@ -1,4 +1,4 @@
-// Deep-link target for the password reset email: skandx://auth/reset-password?code=…
+// Deep-link target for the password reset email: com.skandaxis.app://auth/reset-password?code=…
 // With the PKCE flow Supabase sends a one-time code here. Exchanging it signs the user in
 // with a recovery session, which can then set a new password without leaving the app.
 import { router, useLocalSearchParams } from 'expo-router';
@@ -29,8 +29,9 @@ function messageOf(e: unknown, fallback: string): string {
 export default function ResetPasswordScreen() {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
-  const params = useLocalSearchParams<{ code?: Param; error?: Param; error_code?: Param; error_description?: Param }>();
+  const params = useLocalSearchParams<{ code?: Param; sb_flow_id?: Param; error?: Param; error_code?: Param; error_description?: Param }>();
   const code = Array.isArray(params.code) ? params.code[0] : params.code;
+  const flowId = firstParam(params.sb_flow_id);
   const errorCode = firstParam(params.error_code) ?? firstParam(params.error);
   const paramError = errorCode || firstParam(params.error_description)
     ? linkErrorMessage(errorCode, 'This reset link is invalid or has expired.')
@@ -47,12 +48,12 @@ export default function ResetPasswordScreen() {
   useEffect(() => {
     if (!code || paramError) return;
     let active = true;
-    exchangeRecoveryCode(code).then(
+    exchangeRecoveryCode(code, flowId).then(
       () => { if (active) setReady(true); },
       (e: unknown) => { if (active) setExchangeError(messageOf(e, 'This reset link is invalid or has expired.')); },
     );
     return () => { active = false; };
-  }, [code, paramError]);
+  }, [code, flowId, paramError]);
 
   const linkError = paramError ?? exchangeError ?? (code ? null : 'This reset link is incomplete.');
 

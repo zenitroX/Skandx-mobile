@@ -128,7 +128,7 @@ export default function ProfileScreen() {
               color={complete ? colors.successText : colors.warningText}
             />
             <Text style={[styles.pillText, { color: complete ? colors.successText : colors.warningText }]}>
-              {complete ? 'Verified bidder' : `Add your ${missing} to finish your profile`}
+              {complete ? 'Profile complete' : `Add your ${missing} to finish your profile`}
             </Text>
           </View>
           <TouchableOpacity style={styles.editPill} onPress={() => router.push('/edit-profile')} accessibilityRole="button">
@@ -199,7 +199,7 @@ function MenuRow({ icon, label, onPress, danger = false }: {
   );
 }
 
-/** The website's navy "Advisory desk online" card: call the hotline or open WhatsApp. */
+/** The website's navy "Advisory desk" card: call the hotline or open WhatsApp. */
 function AdvisoryDeskCard() {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
@@ -211,12 +211,9 @@ function AdvisoryDeskCard() {
 
   return (
     <View style={styles.desk}>
-      <View style={styles.deskOnline}>
-        <View style={styles.onlineDot} />
-        <Text style={styles.deskOnlineText}>Advisory desk online</Text>
-      </View>
+      <Text style={styles.deskLabel}>Advisory desk</Text>
       <Text style={styles.deskTitle}>Need a second look before you bid?</Text>
-      <Text style={styles.deskBody}>Title checks, site inspections and EMD scheduling with our legal desk.</Text>
+      <Text style={styles.deskBody}>Title checks, site inspections and EMD scheduling with our advisory desk.</Text>
       <View style={styles.deskButtons}>
         {!!tel && (
           <TouchableOpacity
@@ -284,9 +281,7 @@ const makeStyles = (colors: LegacyColors) => StyleSheet.create({
 
   // Same deep navy as the bottom nav bar.
   desk: { marginTop: 24, padding: 18, gap: 8, borderRadius: 16, backgroundColor: colors.brandDeep },
-  deskOnline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.online },
-  deskOnlineText: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onBrandDeep },
+  deskLabel: { fontSize: 12, fontFamily: fonts.sansMedium, color: colors.onBrandDeep },
   deskTitle: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 25, color: colors.onBrandDeep },
   deskBody: { fontSize: 13, lineHeight: 19, fontFamily: fonts.sans, color: colors.onBrandDeep },
   deskButtons: { flexDirection: 'row', gap: 10, marginTop: 8 },

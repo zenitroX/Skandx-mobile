@@ -1,4 +1,4 @@
-// SKANDX brand tokens, taken from DESIGN.md (section 2, light theme). They match the
+// Skandaxis brand tokens, taken from DESIGN.md (section 2, light theme). They match the
 // website (skandx-frontend): navy, amber, canvas and panel greys sampled to within a shade.
 // Screens import from here and never hard-code hex values. Keep the existing
 // names stable; add new tokens when a screen needs them.
@@ -38,7 +38,6 @@ export const colors = {
   textDisabled: '#94A3B8',
   onPrimary: '#FFFFFF',      // text on navy
   onPrimaryLine: 'rgba(255,255,255,0.35)', // outline button on navy ("WhatsApp us")
-  online: '#4ADE80',         // "Advisory desk online" dot on navy
 
   // Status
   success: '#0D6E48',        // verified / live

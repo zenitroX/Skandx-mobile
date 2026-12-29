@@ -65,9 +65,26 @@ export const supabase = createClient(
       persistSession: true,
       detectSessionInUrl: false,
       flowType: 'pkce',
+      // Links come back naming the sign-in or reset they belong to. Supabase's redirect allow list must
+      // end in a wildcard (com.skandaxis.app://auth/**), because this adds a query parameter.
+      experimental: { appendPkceFlowIdToRedirects: true },
     },
   },
 );
+
+const NOT_FROM_THIS_PHONE = 'This link has been used, or was not started on this phone. Please try again.';
+
+/**
+ * Trades a link's code for a session, only when the link names a sign-in or reset started on this phone.
+ * Without a flow id Supabase would use up the newest pending one, so a made-up link could break it.
+ */
+async function exchange(code: string, flowId: string | undefined): Promise<void> {
+  if (!flowId) throw new Error(NOT_FROM_THIS_PHONE);
+  const { error } = await supabase.auth.exchangeCodeForSession(code, { flowId });
+  // Supabase's own text for this one is written for developers.
+  if (error?.name === 'AuthPKCECodeVerifierMissingError') throw new Error(NOT_FROM_THIS_PHONE);
+  if (error) throw error;
+}
 
 const codeExchanges = new Map<string, Promise<void>>();
 
@@ -75,12 +92,10 @@ const codeExchanges = new Map<string, Promise<void>>();
  * Exchanges a Google sign-in (PKCE) code for a session exactly once. On Android the redirect
  * reaches both the auth session and the auth/callback route; a code can only be used once.
  */
-export function exchangeCodeOnce(code: string): Promise<void> {
+export function exchangeCodeOnce(code: string, flowId: string | undefined): Promise<void> {
   let pending = codeExchanges.get(code);
   if (!pending) {
-    pending = supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) throw error;
-    });
+    pending = exchange(code, flowId);
     codeExchanges.set(code, pending);
   }
   return pending;
@@ -92,11 +107,8 @@ const recoveryExchanges = new Map<string, Promise<void>>();
  * Exchanges a password-reset code for a recovery session. Only a call still in flight is shared, so opening a
  * used link again asks the server, which refuses it. (exchangeCodeOnce keeps settled codes for Google sign-in.)
  */
-export function exchangeRecoveryCode(code: string): Promise<void> {
-  return sharePending(recoveryExchanges, code, async () => {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw error;
-  });
+export function exchangeRecoveryCode(code: string, flowId: string | undefined): Promise<void> {
+  return sharePending(recoveryExchanges, code, () => exchange(code, flowId));
 }
 
 // Refresh tokens only while the app is in the foreground.

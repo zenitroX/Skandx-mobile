@@ -24,6 +24,7 @@ export default function SignInScreen() {
   useCloseWhenSignedIn();
 
   async function handleSignIn() {
+    if (!email.trim() || !password) { setError('Enter your email and password.'); return; }
     setError(null);
     setLoading(true);
     try {

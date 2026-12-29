@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { useSiteSettings, useStats } from '@/hooks/queries';
 import { useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { config } from '@/lib/config';
+import { INDEPENDENCE_NOTICE } from '@/lib/disclaimer';
 import { formatINRCompact, formatIndianNumber } from '@/lib/format';
 import { fonts } from '@/lib/typography';
 
@@ -106,9 +107,16 @@ export default function AboutScreen() {
         <Section title="Legal">
           <Row label="Privacy Policy" value="View →" url={`${config.webUrl}/privacy`} />
           <Text style={[styles.body, { marginTop: 12 }]}>
+            {INDEPENDENCE_NOTICE}{'\n\n'}
             Property listings are sourced from public bank notices. Skandaxis does not guarantee
             auction outcomes. Buyers are advised to conduct independent due diligence before
             bidding.
+          </Text>
+        </Section>
+
+        <Section title="Company details">
+          <Text style={styles.body}>
+            Our registered company name and address will be added here once registration is complete.
           </Text>
         </Section>
 

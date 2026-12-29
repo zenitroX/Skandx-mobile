@@ -24,6 +24,7 @@ import { recordView, useAuction, useToggleSaved, useWatchlistIds } from '@/hooks
 import { useLegacyColors, useLegacyStyles, type LegacyColors } from '@/theme/legacy';
 import { config } from '@/lib/config';
 import { countdownLabel, formatDate, formatINR, formatINRCompact, titleCase } from '@/lib/format';
+import { INDEPENDENCE_NOTICE } from '@/lib/disclaimer';
 import type { Listing } from '@/lib/listing';
 import {
   keyFacts, NOT_STATED, onlyCityKnown, pageIndex, possessionLabel, repeatsText, restatesArea, shareText, statedText,
@@ -260,9 +261,11 @@ export default function PropertyDetailScreen() {
             />
           )}
           {inspection && <ScheduleRow icon="eye-outline" label="Inspection" value={inspection} />}
-          {l.lastConfirmedAt && (
-            <ScheduleRow icon="refresh-outline" label="Last confirmed with the bank" value={formatDate(l.lastConfirmedAt)} />
-          )}
+          <ScheduleRow
+            icon="refresh-outline"
+            label="Last confirmed with the bank"
+            value={l.lastConfirmedAt ? formatDate(l.lastConfirmedAt) : NOT_STATED}
+          />
         </Card>
 
         {/* Risks */}
@@ -282,6 +285,9 @@ export default function PropertyDetailScreen() {
           <Text style={[styles.rowValue, !bank && styles.muted]}>{bank ?? NOT_STATED}</Text>
           {branch && <DetailRow label="Branch" value={branch} />}
           {source && !repeatsText(source, bank) && <DetailRow label="Source" value={source} />}
+          {!l.noticePdfUrl && (
+            <Text style={styles.rowLabel}>No link to the bank&apos;s notice. Ask the bank for it before you rely on these details.</Text>
+          )}
           {l.noticePdfUrl && (
             <Pressable
               style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
@@ -361,7 +367,8 @@ export default function PropertyDetailScreen() {
         <View style={styles.notice}>
           <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
           <Text style={styles.noticeText}>
-            Skandaxis does not conduct auctions or accept bids. Bids go through the bank&apos;s official portal.
+            {INDEPENDENCE_NOTICE} It does not conduct auctions or accept bids; bids go through the bank&apos;s own portal.
+            Check the bank&apos;s original notice before you bid.
           </Text>
         </View>
       </ScrollView>

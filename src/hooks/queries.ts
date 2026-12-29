@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 
 import { api } from '@/lib/api';
 import { mapListing, type Listing } from '@/lib/listing';
+import { tokenFor } from '@/lib/session';
 import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from '@/lib/siteSettings';
 import { supabase } from '@/lib/supabase';
 import type { AuctionFilters, CreateLeadBody } from '@/lib/types';
@@ -107,12 +108,10 @@ export function useSiteSettings() {
   return data ?? DEFAULT_SITE_SETTINGS;
 }
 
-async function requireAccessToken(): Promise<string> {
+async function requireAccessToken(userId: string | undefined): Promise<string> {
   // Always use the freshest token; supabase-js refreshes it if needed.
   const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw Object.assign(new Error('Please sign in again.'), { status: 401 });
-  return token;
+  return tokenFor(data.session, userId);
 }
 
 export function useMyLeads() {
@@ -120,14 +119,15 @@ export function useMyLeads() {
   return useQuery({
     queryKey: queryKeys.myLeads(session?.user.id),
     enabled: !!session,
-    queryFn: async ({ signal }) => api.myLeads(await requireAccessToken(), signal),
+    queryFn: async ({ signal }) => api.myLeads(await requireAccessToken(session?.user.id), signal),
   });
 }
 
 export function useCreateLead() {
+  const { user } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: CreateLeadBody) => api.createLead(body, await requireAccessToken()),
+    mutationFn: async (body: CreateLeadBody) => api.createLead(body, await requireAccessToken(user?.id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['my-leads'] }),
   });
 }

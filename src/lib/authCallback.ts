@@ -1,10 +1,12 @@
 // Reads the deep link Supabase sends back after Google sign-in, e.g.
-//   skandx://auth/callback?code=…            (success, PKCE)
-//   skandx://auth/callback?error=…&error_description=…   (failure; may also arrive after #)
+//   com.skandaxis.app://auth/callback?code=…&sb_flow_id=…   (success, PKCE)
+//   com.skandaxis.app://auth/callback?error=…&error_description=…   (failure; may also arrive after #)
 // Plain string parsing so it runs in Jest and does not depend on URLSearchParams support.
 
 export interface AuthCallbackParams {
   code?: string;
+  /** Which sign-in on this phone the link answers. */
+  flowId?: string;
   error?: string;
 }
 
@@ -53,5 +55,5 @@ export function parseAuthCallback(url: string): AuthCallbackParams {
   parsePairs(hash, params);
 
   const error = params.error_description || params.error;
-  return { code: params.code || undefined, error: error || undefined };
+  return { code: params.code || undefined, flowId: params.sb_flow_id || undefined, error: error || undefined };
 }
