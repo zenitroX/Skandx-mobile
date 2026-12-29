@@ -1,4 +1,4 @@
-// Deep-link target for Google sign-in: skandx://auth/callback?code=…
+// Deep-link target for Google sign-in: com.skandaxis.app://auth/callback?code=…
 // On Android the redirect reaches the router as well as the auth session, and if Android
 // closed the app while the browser was open, this screen is the only thing that sees it.
 // Either way it finishes sign-in and returns to the app instead of "Unmatched route".
@@ -17,9 +17,10 @@ import { useAuth } from '@/providers/AuthProvider';
 export default function AuthCallbackScreen() {
   const colors = useLegacyColors();
   const styles = useLegacyStyles(makeStyles);
-  const params = useLocalSearchParams<{ code?: string; error?: string; error_code?: string; error_description?: string }>();
+  const params = useLocalSearchParams<{ code?: string; sb_flow_id?: string; error?: string; error_code?: string; error_description?: string }>();
   const { user } = useAuth();
   const code = params.code;
+  const flowId = params.sb_flow_id;
   const [error, setError] = useState<string | null>(
     params.error || params.error_code || params.error_description || !code
       ? linkErrorMessage(params.error_code ?? params.error, 'Google sign-in did not complete.')
@@ -28,10 +29,10 @@ export default function AuthCallbackScreen() {
 
   useEffect(() => {
     if (!code || user) return;
-    exchangeCodeOnce(code).catch((e: unknown) => {
+    exchangeCodeOnce(code, flowId).catch((e: unknown) => {
       setError(e instanceof Error && e.message ? e.message : 'Google sign-in failed.');
     });
-  }, [code, user]);
+  }, [code, flowId, user]);
 
   useCloseWhenSignedIn();
 

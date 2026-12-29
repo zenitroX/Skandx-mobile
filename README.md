@@ -112,7 +112,7 @@ npm run lint            # eslint
 
 ## Auth: Google Sign-In Setup
 
-1. Add `skandx://auth/callback` to **Supabase Dashboard → Auth → URL Configuration → Redirect URLs**.
+1. Add `com.skandaxis.app://auth/**` to **Supabase Dashboard → Auth → URL Configuration → Redirect URLs**.
 2. For production builds, add your `com.skandaxis.app` bundle ID to the OAuth client in Google Cloud Console.
 
 ---

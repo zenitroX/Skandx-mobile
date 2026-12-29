@@ -96,16 +96,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const result = await WebBrowser.openAuthSessionAsync(data.url, AUTH_REDIRECT_URL);
         if (result.type !== 'success') return false;
 
-        const { code, error: callbackError } = parseAuthCallback(result.url);
+        const { code, flowId, error: callbackError } = parseAuthCallback(result.url);
         if (callbackError) throw new Error(callbackError);
         if (!code) throw new Error('Google sign-in did not return a code.');
         // Shared with the auth/callback route, which can receive the same link on Android.
-        await exchangeCodeOnce(code);
+        await exchangeCodeOnce(code, flowId);
         return true;
       },
 
       async resetPassword(email) {
-        // The email link opens the app (skandx://auth/reset-password?code=…), which sets the new password.
+        // The email link opens the app (com.skandaxis.app://auth/reset-password?code=…), which sets the new password.
         // Supabase only redirects to URLs on its Auth allow list; otherwise it falls back to the Site URL.
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: Linking.createURL('auth/reset-password'),
@@ -116,7 +116,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async updateProfile(data) {
         const { data: res, error } = await supabase.auth.updateUser({ data });
         if (error) throw error;
-        if (res.user && session) setSession({ ...session, user: res.user });
+        // Only for the account that asked: another one may have signed in while this was saving.
+        const { user } = res;
+        if (user) setSession((now) => (now?.user.id === user.id ? { ...now, user } : now));
       },
 
       async signOut() {

@@ -14,7 +14,8 @@ const GOOGLE_MAPS_KEY = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 const config: ExpoConfig = {
   name: IS_DEV ? 'Skandaxis (Dev)' : 'Skandaxis',
   slug: 'skandx-mobile',
-  scheme: 'skandx',
+  // The package name, so no other app (such as an older build) answers this app's sign-in and reset links.
+  scheme: BUNDLE_ID,
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',

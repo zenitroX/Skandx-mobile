@@ -2,7 +2,7 @@ import { linkErrorMessage, parseAuthCallback } from './authCallback';
 
 describe('parseAuthCallback', () => {
   it('reads the PKCE code from a custom-scheme link', () => {
-    expect(parseAuthCallback('skandx://auth/callback?code=abc-123')).toEqual({ code: 'abc-123', error: undefined });
+    expect(parseAuthCallback('com.skandaxis.app://auth/callback?code=abc-123')).toEqual({ code: 'abc-123', error: undefined });
   });
 
   it('reads the code from an Expo Go link', () => {
@@ -11,27 +11,33 @@ describe('parseAuthCallback', () => {
 
   it('prefers error_description and decodes it', () => {
     expect(
-      parseAuthCallback('skandx://auth/callback?error=access_denied&error_description=User+cancelled%20the%20login'),
+      parseAuthCallback('com.skandaxis.app://auth/callback?error=access_denied&error_description=User+cancelled%20the%20login'),
     ).toEqual({ code: undefined, error: 'User cancelled the login' });
   });
 
   it('reads errors from the fragment', () => {
-    expect(parseAuthCallback('skandx://auth/callback#error=server_error&error_code=500')).toEqual({
+    expect(parseAuthCallback('com.skandaxis.app://auth/callback#error=server_error&error_code=500')).toEqual({
       code: undefined,
       error: 'server_error',
     });
   });
 
   it('returns nothing for a link without parameters', () => {
-    expect(parseAuthCallback('skandx://auth/callback')).toEqual({ code: undefined, error: undefined });
+    expect(parseAuthCallback('com.skandaxis.app://auth/callback')).toEqual({ code: undefined, error: undefined });
   });
 
   it('keeps malformed escapes as they are', () => {
-    expect(parseAuthCallback('skandx://auth/callback?code=%E0%A4%A').code).toBe('%E0%A4%A');
+    expect(parseAuthCallback('com.skandaxis.app://auth/callback?code=%E0%A4%A').code).toBe('%E0%A4%A');
+  });
+
+  it('reads which sign-in the link answers', () => {
+    expect(parseAuthCallback('com.skandaxis.app://auth/callback?sb_flow_id=f1&code=abc')).toEqual({
+      code: 'abc', flowId: 'f1', error: undefined,
+    });
   });
 
   it('ignores keys that objects inherit, so a link cannot break the parser', () => {
-    expect(parseAuthCallback('skandx://auth/callback?__proto__=x&constructor=y&code=abc')).toEqual({
+    expect(parseAuthCallback('com.skandaxis.app://auth/callback?__proto__=x&constructor=y&code=abc')).toEqual({
       code: 'abc',
       error: undefined,
     });
