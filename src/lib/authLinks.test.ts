@@ -65,7 +65,7 @@ describe('sign-in and reset links', () => {
 
   it('a forged link cannot sign anyone in or spoil a sign-in that is waiting', async () => {
     const flowId = await startGoogle();
-    await expect(exchangeCodeOnce('forged-3', 'made-up-flow')).rejects.toThrow();
+    await expect(exchangeCodeOnce('forged-3', 'made-up-flow')).rejects.toThrow('not started on this phone');
     expect(exchanges()).toHaveLength(0);
     expect((await supabase.auth.getSession()).data.session).toBeNull();
 
@@ -82,7 +82,7 @@ describe('sign-in and reset links', () => {
   it('a used reset link does not work again', async () => {
     const flowId = await startGoogle();
     await exchangeRecoveryCode('reset-1', flowId);
-    await expect(exchangeRecoveryCode('reset-1', flowId)).rejects.toThrow();
+    await expect(exchangeRecoveryCode('reset-1', flowId)).rejects.toThrow('has been used');
   });
 
   it('keeps the session in secure storage and removes it on sign-out', async () => {

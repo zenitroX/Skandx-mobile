@@ -76,9 +76,13 @@ export const supabase = createClient(
  * Trades a link's code for a session, only when the link names a sign-in or reset started on this phone.
  * Without a flow id Supabase would use up the newest pending one, so a made-up link could break it.
  */
+const NOT_FROM_THIS_PHONE = 'This link has been used, or was not started on this phone. Please try again.';
+
 async function exchange(code: string, flowId: string | undefined): Promise<void> {
-  if (!flowId) throw new Error('This link was not started on this phone. Please try again.');
+  if (!flowId) throw new Error(NOT_FROM_THIS_PHONE);
   const { error } = await supabase.auth.exchangeCodeForSession(code, { flowId });
+  // Supabase's own text for this one is written for developers.
+  if (error?.name === 'AuthPKCECodeVerifierMissingError') throw new Error(NOT_FROM_THIS_PHONE);
   if (error) throw error;
 }
 
